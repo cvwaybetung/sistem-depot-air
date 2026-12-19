@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#005AB5" />
+  <meta name="description" content="Sistem Pembukuan & Audit Meteran Depot Air Minum — Cabang Bacan, Kaliawi, Gedong Air" />
+  <title>Sistem Pembukuan &amp; Audit Depot Air</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- LOADING OVERLAY -->
+  <div id="loading-overlay" class="loading-overlay hidden" role="status" aria-live="polite">
+    <div class="loading-card">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">Memuat data...</p>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 1: LOGIN                                                       -->
+  <!-- =================================================================== -->
+  <main id="view-login" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="./icon.svg" alt="Ikon Depot Air" class="login-logo" />
+        <h1>Pembukuan Depot Air</h1>
+        <p class="login-sub">Sistem Kasir, Stok Toren &amp; Audit Meteran<br />Cabang Bacan &bull; Kaliawi &bull; Gedong Air</p>
+      </div>
+
+      <form id="form-login" autocomplete="on" novalidate>
+        <div class="form-group">
+          <label for="login-username"><i class="fa-solid fa-user"></i> Username</label>
+          <input id="login-username" type="text" placeholder="Masukkan username" autocomplete="username" autocapitalize="none" required />
+        </div>
+
+        <div class="form-group">
+          <label for="login-password"><i class="fa-solid fa-lock"></i> Password</label>
+          <div class="password-wrap">
+            <input id="login-password" type="password" placeholder="Masukkan password" autocomplete="current-password" required />
+            <button id="btn-toggle-pw" type="button" class="btn-icon-inline" aria-label="Tampilkan password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <button id="btn-login-submit" type="submit" class="btn btn-primary btn-block">
+          <i class="fa-solid fa-right-to-bracket"></i> MASUK
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <span><i class="fa-solid fa-shield-halved"></i> Akses terkunci sesuai akun cabang</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 2: KARYAWAN (MOBILE-FIRST, TERKUNCI DI CABANGNYA)              -->
+  <!-- =================================================================== -->
+  <div id="view-karyawan" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-info">
+        <div class="topbar-title">
+          <img src="./icon.svg" alt="" class="topbar-logo" />
+          <div>
+            <h1 id="k-header-cabang">Depot Air</h1>
+            <p class="topbar-meta">
+              <span id="k-header-pj"><i class="fa-solid fa-id-badge"></i> PJ</span>
+              <span class="sep">&bull;</span>
+              <span id="k-header-tanggal"><i class="fa-regular fa-calendar"></i> Sesi</span>
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="k-btn-refresh" type="button" class="btn btn-outline btn-sm" title="Muat ulang data">
+          <i class="fa-solid fa-rotate-right"></i><span class="hide-xs"> Refresh</span>
+        </button>
+        <button id="k-btn-logout" type="button" class="btn btn-orange-outline btn-sm" title="Keluar">
+          <i class="fa-solid fa-right-from-bracket"></i><span class="hide-xs"> Keluar</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- KARTU STATUS TOREN CABANG -->
+      <section id="k-toren-card" class="card toren-card status-sinkron" aria-label="Status stok air toren cabang">
+        <div class="toren-head">
+          <div>
+            <span class="label-small"><i class="fa-solid fa-water"></i> ESTIMASI SISA TOREN</span>
+            <div class="toren-value" id="k-toren-text">Sisa: 0 L / 5.000 L</div>
+          </div>
+          <span id="k-toren-badge" class="badge badge-blue">[✓] AMAN</span>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div id="k-toren-bar" class="progress-fill fill-blue" style="width: 100%"></div>
+        </div>
+        <div class="toren-foot">
+          <span id="k-toren-persen">100%</span>
+          <span id="k-toren-detail">Awal 0 L &bull; Masuk 0 L &bull; Keluar 0 L</span>
+        </div>
+      </section>
+
+      <!-- NAVIGASI 3 TAB KARYAWAN -->
+      <nav class="tab-nav" role="tablist" aria-label="Menu karyawan">
+        <button type="button" class="tab-btn active" data-ktab="kasir" role="tab" aria-selected="true">
+          <i class="fa-solid fa-cash-register"></i>
+          <span>Kasir &amp; Buka</span>
+        </button>
+        <button type="button" class="tab-btn" data-ktab="tutup" role="tab" aria-selected="false">
+          <i class="fa-solid fa-gauge-high"></i>
+          <span>Tutup Buku</span>
+        </button>
+        <button type="button" class="tab-btn" data-ktab="kas" role="tab" aria-selected="false">
+          <i class="fa-solid fa-wallet"></i>
+          <span>Kas &amp; Tangki</span>
+        </button>
+      </nav>
+
+      <!-- TAB 1: KASIR & BUKA TOKO -->
+      <section id="k-tab-kasir" class="tab-panel active">
+        <!-- BANNER BUKA TOKO -->
+        <div id="k-buka-banner" class="card banner-buka status-minus">
+          <div class="banner-buka-content">
+            <div class="banner-buka-title">
+              <span id="k-buka-badge" class="badge badge-orange">[⚠] BELUM FOTO BUKA TOKO</span>
+              <h2 id="k-buka-heading">Ambil Foto Meteran Awal</h2>
+            </div>
+            <p id="k-buka-desc">Meteran awal sesi terkunci: <strong id="k-buka-meteran-awal">0,00 m³</strong>. Wajib foto langsung dari kamera sebelum mulai berjualan.</p>
+          </div>
+          <div class="banner-buka-actions">
+            <input id="k-input-foto-buka" type="file" accept="image/*" capture="environment" class="sr-only" />
+            <button id="k-btn-foto-buka" type="button" class="btn btn-orange btn-block">
+              <i class="fa-solid fa-camera"></i> FOTO METERAN BUKA TOKO
+            </button>
+            <button id="k-btn-lihat-foto-buka" type="button" class="btn btn-outline btn-block hidden">
+              <i class="fa-solid fa-image"></i> LIHAT FOTO BUKA TOKO
+            </button>
+          </div>
+        </div>
+
+        <!-- RINGKASAN SESI BERJALAN -->
+        <div class="kpi-grid-3">
+          <div class="card kpi-card">
+            <span class="kpi-label">Galon Input Sesi</span>
+            <div id="k-sum-qty" class="kpi-val">0</div>
+            <span class="kpi-sub">Total tercatat</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Uang Kotor (Cash)</span>
+            <div id="k-sum-kotor" class="kpi-val text-blue">Rp0</div>
+            <span class="kpi-sub">Dari kasir</span>
+          </div>
+          <div class="card kpi-card">
+            <span class="kpi-label">Est. Setoran Bos</span>
+            <div id="k-sum-setoran" class="kpi-val text-blue">Rp0</div>
+            <span id="k-sum-setoran-note" class="kpi-sub">Acuan akhir: meteran</span>
+          </div>
+        </div>
+
+        <!-- FORM KASIR PENJUALAN GALON -->
+        <div class="card">
+          <h2 class="section-title"><i class="fa-solid fa-droplet"></i> Catat Penjualan Galon (Cash)</h2>
+
+          <div class="form-group">
+            <label>Pilih Cepat Jumlah Galon</label>
+            <div class="quick-grid">
+              <button type="button" class="quick-btn" data-qty="1">+1</button>
+              <button type="button" class="quick-btn" data-qty="2">+2</button>
+              <button type="button" class="quick-btn" data-qty="3">+3</button>
+              <button type="button" class="quick-btn" data-qty="5">+5</button>
+              <button type="button" class="quick-btn" id="k-btn-qty-custom">Custom</button>
+            </div>
+          </div>
+
+          <form id="k-form-trx">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="k-trx-qty">Jumlah Galon</label>
+                <input id="k-trx-qty" type="number" inputmode="numeric" min="1" step="1" value="1" required />
+              </div>
+              <div class="form-group">
+                <label for="k-trx-harga">Harga Jual / Galon (Rp)</label>
+                <input id="k-trx-harga" type="number" inputmode="numeric" min="0" step="500" value="5000" required />
+              </div>
+            </div>
+
+            <div class="price-presets">
+              <span class="label-inline">Preset Harga:</span>
+              <button type="button" class="chip-btn" data-harga="4000">Rp4.000</button>
+              <button type="button" class="chip-btn active" data-harga="5000">Rp5.000</button>
+              <button type="button" class="chip-btn" data-harga="6000">Rp6.000</button>
+            </div>
+
+            <div class="subtotal-box">
+              <span>Total Diterima (Cash)</span>
+              <strong id="k-trx-subtotal">Rp5.000</strong>
+            </div>
+
+            <button id="k-btn-simpan-trx" type="submit" class="btn btn-primary btn-block">
+              <i class="fa-solid fa-floppy-disk"></i> SIMPAN PENJUALAN (CASH)
+            </button>
+          </form>
+        </div>
+
+        <!-- DAFTAR TRANSAKSI SESI BERJALAN -->
+        <div class="card">
+          <div class="card-head-row">
+            <h2 class="section-title"><i class="fa-solid fa-receipt"></i> Transaksi Sesi Ini</h2>
+            <span id="k-trx-count" class="badge badge-blue">0 trx</span>
+          </div>
+          <div id="k-trx-list" class="list-stack">
+            <p class="empty-state">Belum ada penjualan pada sesi ini.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TUTUP BUKU & RIWAYAT -->
+      <section id="k-tab-tutup" class="tab-panel hidden">
+        <div class="card">
+          <h2 class="section-title"><i class="fa-solid fa-lock"></i> Form Tutup Buku &amp; Audit Meteran</h2>
+          <p class="helper-text">Pastikan angka meteran dibaca dengan teliti. Setelah disimpan, sesi otomatis pindah ke hari berikutnya dengan meteran awal terkunci.</p>
+
+          <form id="k-form-tutup">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="k-tutup-awal">Meteran Awal (m³) — Terkunci</label>
+                <input id="k-tutup-awal" type="text" readonly class="input-locked" value="0,00" />
+              </div>
+              <div class="form-group">
+                <label for="k-tutup-akhir">Meteran Akhir (m³) *</label>
+                <input id="k-tutup-akhir" type="text" inputmode="decimal" placeholder="Contoh: 1245,35" required />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Foto Meteran Tutup Buku (Kamera Langsung) *</label>
+              <input id="k-input-foto-tutup" type="file" accept="image/*" capture="environment" class="sr-only" />
+              <button id="k-btn-foto-tutup" type="button" class="btn btn-outline btn-block">
+                <i class="fa-solid fa-camera"></i> AMBIL FOTO METERAN AKHIR
+              </button>
+              <div id="k-tutup-preview-wrap" class="photo-preview-wrap hidden">
+                <img id="k-tutup-preview-img" alt="Preview foto meteran akhir" />
+                <div class="photo-preview-meta">
+                  <span id="k-tutup-preview-info"><i class="fa-solid fa-check-circle"></i> Foto siap dikirim (sudah dikompres &amp; watermark)</span>
+                  <button id="k-btn-retake-tutup" type="button" class="btn btn-outline btn-sm">Ulangi Foto</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- PREVIEW KALKULASI LIVE -->
+            <div id="k-calc-box" class="calc-card status-sinkron">
+              <div class="calc-head">
+                <strong><i class="fa-solid fa-calculator"></i> Preview Kalkulasi Live</strong>
+                <span id="k-calc-status-badge" class="badge badge-blue">[✓] MENUNGGU INPUT</span>
+              </div>
+
+              <div class="calc-grid">
+                <div class="calc-item">
+                  <span>Liter Keluar</span>
+                  <strong id="k-calc-liter">0 L</strong>
+                </div>
+                <div class="calc-item">
+                  <span>Pembagi Liter</span>
+                  <strong id="k-calc-pembagi">20 L/gln</strong>
+                </div>
+                <div class="calc-item">
+                  <span>QTY Input Kasir</span>
+                  <strong id="k-calc-qty-input">0 galon</strong>
+                </div>
+                <div class="calc-item">
+                  <span>QTY Meteran (Acuan)</span>
+                  <strong id="k-calc-qty-meteran">0 galon</strong>
+                </div>
+                <div class="calc-item">
+                  <span>Selisih (Input - Meteran)</span>
+                  <strong id="k-calc-selisih">0 galon</strong>
+                </div>
+              </div>
+
+              <div id="k-calc-warning" class="alert-box alert-orange hidden">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span id="k-calc-warning-text">Terdeteksi selisih. Anda tetap bisa lanjut Tutup Buku, silakan pilih alasan di bawah.</span>
+              </div>
+
+              <div class="setoran-box">
+                <div class="setoran-row">
+                  <span id="k-calc-formula-label">0 galon &times; Rp3.000</span>
+                  <strong id="k-calc-jumlah">Rp0</strong>
+                </div>
+                <div class="setoran-row">
+                  <span>Potongan Uang Makan</span>
+                  <strong id="k-calc-makan">- Rp0</strong>
+                </div>
+                <div class="setoran-row setoran-total">
+                  <span>TOTAL HAK SETORAN BOS</span>
+                  <strong id="k-calc-total">Rp0</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- ALASAN SELISIH (MUNCUL OTOMATIS JIKA SELISIH !== 0) -->
+            <div id="k-alasan-group" class="form-group hidden">
+              <label for="k-tutup-alasan">Alasan Selisih / Minus</label>
+              <div class="reason-chips">
+                <button type="button" class="chip-btn" data-alasan="Konsumsi karyawan">Konsumsi karyawan</button>
+                <button type="button" class="chip-btn" data-alasan="Galon tumpah/bocor">Galon tumpah/bocor</button>
+                <button type="button" class="chip-btn" data-alasan="Lupa input">Lupa input</button>
+                <button type="button" class="chip-btn" data-alasan="Lainnya">Lainnya</button>
+              </div>
+              <textarea id="k-tutup-alasan" rows="2" placeholder="Pilih alasan di atas atau tulis catatan tambahan..."></textarea>
+            </div>
+
+            <button id="k-btn-simpan-tutup" type="submit" class="btn btn-primary btn-block">
+              <i class="fa-solid fa-check-double"></i> SIMPAN TUTUP BUKU &amp; BUKA SESI BESOK
+            </button>
+          </form>
+        </div>
+
+        <!-- RIWAYAT TUTUP BUKU CABANG -->
+        <div class="card">
+          <h2 class="section-title"><i class="fa-solid fa-clock-rotate-left"></i> Riwayat Tutup Buku Cabang</h2>
+          <div id="k-riwayat-list" class="list-stack">
+            <p class="empty-state">Belum ada riwayat tutup buku.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PENGELUARAN & AIR TANGKI -->
+      <section id="k-tab-kas" class="tab-panel hidden">
+        <div class="card">
+          <h2 class="section-title"><i class="fa-solid fa-money-bill-wave"></i> Catat Pengeluaran Cabang</h2>
+          <p class="helper-text">Tanpa foto. Langsung mengurangi Kas utama di pembukuan Bos.</p>
+          <form id="k-form-pengeluaran">
+            <div class="form-group">
+              <label for="k-peng-nominal">Nominal (Rp) *</label>
+              <input id="k-peng-nominal" type="number" inputmode="numeric" min="1" placeholder="Contoh: 25000" required />
+            </div>
+            <div class="form-group">
+              <label for="k-peng-ket">Keterangan *</label>
+              <input id="k-peng-ket" type="text" placeholder="Contoh: Beli tutup galon / tisu / token listrik" required />
+            </div>
+            <button id="k-btn-simpan-peng" type="submit" class="btn btn-orange btn-block">
+              <i class="fa-solid fa-minus-circle"></i> SIMPAN PENGELUARAN
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title"><i class="fa-solid fa-truck-droplet"></i> Terima Air Tangki (Stok Gratis Bos)</h2>
+          <form id="k-form-stok">
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="k-stok-vol">Volume Air *</label>
+                <input id="k-stok-vol" type="text" inputmode="decimal" placeholder="Contoh: 5000 atau 5" required />
+              </div>
+              <div class="form-group">
+                <label for="k-stok-satuan">Satuan</label>
+                <select id="k-stok-satuan">
+                  <option value="LITER">Liter (L)</option>
+                  <option value="M3">Meter Kubik (m³)</option>
+                </select>
+              </div>
+            </div>
+            <div id="k-stok-convert" class="helper-pill"><i class="fa-solid fa-arrows-left-right"></i> Konversi: 0 Liter</div>
+            <div class="form-group">
+              <label for="k-stok-catatan">Catatan</label>
+              <input id="k-stok-catatan" type="text" placeholder="Contoh: Pengisian tangki pagi dari Bos" />
+            </div>
+            <button id="k-btn-simpan-stok" type="submit" class="btn btn-primary btn-block">
+              <i class="fa-solid fa-plus-circle"></i> SIMPAN STOK AIR TANGKI
+            </button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title"><i class="fa-solid fa-list"></i> Riwayat Pengeluaran Cabang</h2>
+          <div id="k-peng-list" class="list-stack">
+            <p class="empty-state">Belum ada pengeluaran tercatat.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title"><i class="fa-solid fa-water"></i> Riwayat Pengisian Tangki Cabang</h2>
+          <div id="k-stok-list" class="list-stack">
+            <p class="empty-state">Belum ada pengisian tangki tercatat.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 3: BOS / OWNER (STANDAR AKSESIBILITAS OKABE-ITO)               -->
+  <!-- =================================================================== -->
+  <div id="view-bos" class="app-shell hidden">
+    <header class="topbar topbar-bos">
+      <div class="topbar-title">
+        <img src="./icon.svg" alt="" class="topbar-logo" />
+        <div>
+          <h1>Dashboard Owner Depot</h1>
+          <p class="topbar-meta" id="b-header-meta">Bacan &bull; Kaliawi &bull; Gedong Air</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <a id="b-link-sheet-top" href="#" target="_blank" rel="noopener" class="btn btn-outline">
+          <i class="fa-solid fa-table"></i><span> Buka Google Sheet</span>
+        </a>
+        <button id="b-btn-refresh" type="button" class="btn btn-outline">
+          <i class="fa-solid fa-rotate-right"></i><span> Refresh</span>
+        </button>
+        <button id="b-btn-logout" type="button" class="btn btn-orange-outline">
+          <i class="fa-solid fa-right-from-bracket"></i><span> Keluar</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="container container-bos">
+      <!-- KPI UTAMA (SESUAI OMSET DEPOT) -->
+      <section class="kpi-grid-3" aria-label="Ringkasan kas utama">
+        <div class="card kpi-card kpi-bos status-sinkron">
+          <span class="kpi-label">SALDO KAS BERSIH</span>
+          <div id="b-kpi-kas" class="kpi-val-bos text-blue">Rp0</div>
+          <span class="kpi-sub">Total Pemasukan dikurangi Pengeluaran</span>
+        </div>
+        <div class="card kpi-card kpi-bos status-sinkron">
+          <span class="kpi-label">[▲] TOTAL PEMASUKAN</span>
+          <div id="b-kpi-pemasukan" class="kpi-val-bos text-blue">Rp0</div>
+          <span class="kpi-sub">Akumulasi Setoran Bos (OMSET DEPOT)</span>
+        </div>
+        <div class="card kpi-card kpi-bos status-minus">
+          <span class="kpi-label">[▼] TOTAL PENGELUARAN</span>
+          <div id="b-kpi-pengeluaran" class="kpi-val-bos text-orange">Rp0</div>
+          <span class="kpi-sub">Akumulasi Kas Keluar (Cabang &amp; Pusat)</span>
+        </div>
+      </section>
+
+      <!-- PANEL MONITORING TOREN 3 CABANG -->
+      <section class="card" aria-label="Monitoring toren 3 cabang">
+        <h2 class="section-title-bos"><i class="fa-solid fa-water"></i> Monitoring Toren &amp; Status Sesi 3 Cabang</h2>
+        <div id="b-toren-grid" class="toren-grid-3"></div>
+      </section>
+
+      <!-- NAVIGASI 2 TAB BOS -->
+      <nav class="tab-nav tab-nav-bos" role="tablist" aria-label="Menu owner">
+        <button type="button" class="tab-btn active" data-btab="audit" role="tab" aria-selected="true">
+          <i class="fa-solid fa-clipboard-check"></i>
+          <span>Audit Tutup Buku &amp; Arus Kas</span>
+        </button>
+        <button type="button" class="tab-btn" data-btab="input" role="tab" aria-selected="false">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Input Cepat Bos &amp; Setting</span>
+        </button>
+      </nav>
+
+      <!-- TAB BOS 1: AUDIT TUTUP BUKU & ARUS KAS -->
+      <section id="b-tab-audit" class="tab-panel active">
+        <div class="card filter-card-bos">
+          <div class="filter-group">
+            <span class="filter-label">Pilih Cabang:</span>
+            <div class="pill-group" id="b-branch-pills">
+              <button type="button" class="pill-btn active" data-cabang="SEMUA">SEMUA</button>
+              <button type="button" class="pill-btn" data-cabang="Bacan">Bacan</button>
+              <button type="button" class="pill-btn" data-cabang="Kaliawi">Kaliawi</button>
+              <button type="button" class="pill-btn" data-cabang="Gedong Air">Gedong Air</button>
+            </div>
+          </div>
+          <div class="filter-row-dates">
+            <div class="form-group">
+              <label for="b-filter-bulan">Filter Bulan</label>
+              <input id="b-filter-bulan" type="month" />
+            </div>
+            <div class="form-group">
+              <label for="b-filter-tanggal">Filter Tanggal Spesifik</label>
+              <input id="b-filter-tanggal" type="date" />
+            </div>
+            <div class="form-group filter-reset-wrap">
+              <label>&nbsp;</label>
+              <button id="b-btn-reset-filter" type="button" class="btn btn-outline btn-block">
+                <i class="fa-solid fa-rotate-left"></i> Reset Filter
+              </button>
+            </div>
+          </div>
+
+          <div id="b-filtered-strip" class="filtered-strip">
+            <div><span>Setoran Filter:</span> <strong id="b-f-pemasukan" class="text-blue">Rp0</strong></div>
+            <div><span>QTY Meteran:</span> <strong id="b-f-qty">0 galon</strong></div>
+            <div><span>Pengeluaran Filter:</span> <strong id="b-f-pengeluaran" class="text-orange">Rp0</strong></div>
+            <div><span>Kejadian Minus:</span> <strong id="b-f-minus" class="text-orange">0 kali</strong></div>
+          </div>
+        </div>
+
+        <section class="card">
+          <h2 class="section-title-bos"><i class="fa-solid fa-file-invoice-dollar"></i> Audit Tutup Buku</h2>
+          <div id="b-audit-list" class="list-stack-bos">
+            <p class="empty-state">Belum ada data tutup buku sesuai filter.</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title-bos"><i class="fa-solid fa-money-bill-wave"></i> Riwayat Pengeluaran</h2>
+          <div id="b-peng-list" class="list-stack-bos">
+            <p class="empty-state">Belum ada data pengeluaran sesuai filter.</p>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="section-title-bos"><i class="fa-solid fa-truck-droplet"></i> Riwayat Pengisian Air Tangki</h2>
+          <div id="b-stok-list" class="list-stack-bos">
+            <p class="empty-state">Belum ada data pengisian tangki sesuai filter.</p>
+          </div>
+        </section>
+      </section>
+
+      <!-- TAB BOS 2: INPUT CEPAT BOS & SETTING -->
+      <section id="b-tab-input" class="tab-panel hidden">
+        <div class="grid-2-bos">
+          <div class="card">
+            <h2 class="section-title-bos"><i class="fa-solid fa-truck-droplet"></i> Kirim Air Tangki ke Cabang</h2>
+            <form id="b-form-stok">
+              <div class="form-group">
+                <label for="b-stok-cabang">Pilih Cabang Tujuan</label>
+                <select id="b-stok-cabang" required>
+                  <option value="Bacan">Bacan</option>
+                  <option value="Kaliawi">Kaliawi</option>
+                  <option value="Gedong Air">Gedong Air</option>
+                </select>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="b-stok-vol">Volume Air *</label>
+                  <input id="b-stok-vol" type="text" inputmode="decimal" placeholder="Contoh: 5000 atau 5" required />
+                </div>
+                <div class="form-group">
+                  <label for="b-stok-satuan">Satuan</label>
+                  <select id="b-stok-satuan">
+                    <option value="LITER">Liter (L)</option>
+                    <option value="M3">Meter Kubik (m³)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="b-stok-convert" class="helper-pill"><i class="fa-solid fa-arrows-left-right"></i> Konversi: 0 Liter</div>
+              <div class="form-group">
+                <label for="b-stok-tanggal">Tanggal</label>
+                <input id="b-stok-tanggal" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="b-stok-catatan">Catatan</label>
+                <input id="b-stok-catatan" type="text" placeholder="Contoh: Kirim tangki 5.000 L" />
+              </div>
+              <button id="b-btn-simpan-stok" type="submit" class="btn btn-primary btn-block">
+                <i class="fa-solid fa-plus-circle"></i> SIMPAN KIRIMAN AIR TANGKI
+              </button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2 class="section-title-bos"><i class="fa-solid fa-wallet"></i> Catat Pengeluaran Pusat / Cabang</h2>
+            <form id="b-form-peng">
+              <div class="form-group">
+                <label for="b-peng-cabang">Sumber / Cabang</label>
+                <select id="b-peng-cabang" required>
+                  <option value="PUSAT">PUSAT</option>
+                  <option value="Bacan">Bacan</option>
+                  <option value="Kaliawi">Kaliawi</option>
+                  <option value="Gedong Air">Gedong Air</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="b-peng-nominal">Nominal (Rp) *</label>
+                <input id="b-peng-nominal" type="number" inputmode="numeric" min="1" placeholder="Contoh: 150000" required />
+              </div>
+              <div class="form-group">
+                <label for="b-peng-tanggal">Tanggal</label>
+                <input id="b-peng-tanggal" type="date" />
+              </div>
+              <div class="form-group">
+                <label for="b-peng-ket">Keterangan *</label>
+                <input id="b-peng-ket" type="text" placeholder="Contoh: Servis pompa / filter RO / listrik" required />
+              </div>
+              <button id="b-btn-simpan-peng" type="submit" class="btn btn-orange btn-block">
+                <i class="fa-solid fa-minus-circle"></i> SIMPAN PENGELUARAN
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <section class="card status-sinkron">
+          <div class="sheet-shortcut-head">
+            <div>
+              <h2 class="section-title-bos"><i class="fa-solid fa-sliders"></i> Pengaturan Harga, Pembagi &amp; Akun</h2>
+              <p class="helper-text">Setiap perubahan di tab <strong>SETTING</strong> Google Sheet langsung berlaku otomatis di aplikasi tanpa edit kode.</p>
+            </div>
+            <a id="b-link-sheet-card" href="#" target="_blank" rel="noopener" class="btn btn-primary">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka Google Sheet (Ubah Setting &amp; Harga)
+            </a>
+          </div>
+          <div id="b-settings-grid" class="settings-grid-3"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 1: PREVIEW FOTO METERAN (AWAL & AKHIR BERDAMPINGAN)           -->
+  <!-- =================================================================== -->
+  <div id="modal-foto" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-foto-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-foto-title"><i class="fa-solid fa-camera"></i> Preview Foto Meteran</h3>
+        <button type="button" class="btn-close-modal" data-close-modal="modal-foto" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="modal-foto-sub" class="helper-text">Klik foto untuk memperbesar ukuran penuh.</p>
+        <div class="foto-compare-grid">
+          <div class="foto-box">
+            <div class="foto-box-head">
+              <strong>Foto Awal (Buka Toko)</strong>
+              <span id="foto-awal-meteran" class="badge badge-blue">-</span>
+            </div>
+            <div id="foto-awal-content" class="foto-frame"></div>
+          </div>
+          <div class="foto-box">
+            <div class="foto-box-head">
+              <strong>Foto Akhir (Tutup Buku)</strong>
+              <span id="foto-akhir-meteran" class="badge badge-blue">-</span>
+            </div>
+            <div id="foto-akhir-content" class="foto-frame"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX ZOOM FOTO -->
+  <div id="modal-zoom" class="modal-backdrop modal-zoom-backdrop hidden" role="dialog" aria-modal="true" aria-label="Perbesar foto meteran">
+    <button type="button" class="zoom-close" data-close-modal="modal-zoom" aria-label="Tutup perbesaran">&times;</button>
+    <img id="modal-zoom-img" alt="Foto meteran diperbesar" />
+    <p id="modal-zoom-caption" class="zoom-caption"></p>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 2: REKAP TUTUP BUKU & KIRIM PDF KE WA BOS                     -->
+  <!-- =================================================================== -->
+  <div id="modal-rekap-pdf" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-rekap-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-rekap-title"><i class="fa-solid fa-file-pdf"></i> Rekap Tutup Buku PDF</h3>
+        <button type="button" class="btn-close-modal" data-close-modal="modal-rekap-pdf" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="rekap-summary-box" class="rekap-summary-box"></div>
+        <div class="modal-actions-stack">
+          <button id="btn-share-pdf-wa" type="button" class="btn btn-primary btn-block">
+            <i class="fa-brands fa-whatsapp"></i> KIRIM REKAP PDF KE WA BOS
+          </button>
+          <button id="btn-download-pdf" type="button" class="btn btn-outline btn-block">
+            <i class="fa-solid fa-download"></i> UNDUH PDF
+          </button>
+          <button id="btn-share-wa-text" type="button" class="btn btn-orange-outline btn-block hidden">
+            <i class="fa-brands fa-whatsapp"></i> KIRIM RINGKASAN TEKS KE WA BOS
+          </button>
+        </div>
+        <p id="share-pdf-note" class="helper-text center-text"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

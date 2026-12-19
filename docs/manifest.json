@@ -1,0 +1,18 @@
+{
+  "name": "Sistem Pembukuan & Audit Depot Air",
+  "short_name": "Depot Air",
+  "description": "Pembukuan & Audit Meteran Depot Air Minum untuk cabang Bacan, Kaliawi, dan Gedong Air.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFFFFF",
+  "theme_color": "#005AB5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
