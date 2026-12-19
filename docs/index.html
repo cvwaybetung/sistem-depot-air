@@ -150,16 +150,11 @@
         </div>
 
         <!-- RINGKASAN SESI BERJALAN -->
-        <div class="kpi-grid-3">
+        <div class="kpi-grid-2">
           <div class="card kpi-card">
             <span class="kpi-label">Galon Input Sesi</span>
             <div id="k-sum-qty" class="kpi-val">0</div>
             <span class="kpi-sub">Total tercatat</span>
-          </div>
-          <div class="card kpi-card">
-            <span class="kpi-label">Uang Kotor (Cash)</span>
-            <div id="k-sum-kotor" class="kpi-val text-blue">Rp0</div>
-            <span class="kpi-sub">Dari kasir</span>
           </div>
           <div class="card kpi-card">
             <span class="kpi-label">Est. Setoran Bos</span>
@@ -203,7 +198,7 @@
             </div>
 
             <div class="subtotal-box">
-              <span>Total Diterima (Cash)</span>
+              <span>Tagihan Pelanggan Transaksi Ini</span>
               <strong id="k-trx-subtotal">Rp5.000</strong>
             </div>
 
@@ -359,20 +354,11 @@
         <div class="card">
           <h2 class="section-title"><i class="fa-solid fa-truck-droplet"></i> Terima Air Tangki (Stok Gratis Bos)</h2>
           <form id="k-form-stok">
-            <div class="form-row-2">
-              <div class="form-group">
-                <label for="k-stok-vol">Volume Air *</label>
-                <input id="k-stok-vol" type="text" inputmode="decimal" placeholder="Contoh: 5000 atau 5" required />
-              </div>
-              <div class="form-group">
-                <label for="k-stok-satuan">Satuan</label>
-                <select id="k-stok-satuan">
-                  <option value="LITER">Liter (L)</option>
-                  <option value="M3">Meter Kubik (m³)</option>
-                </select>
-              </div>
+            <div class="form-group">
+              <label for="k-stok-vol">Volume Air (m³ / Kubik) *</label>
+              <input id="k-stok-vol" type="text" inputmode="decimal" placeholder="Contoh: 5 atau 2,5" required />
             </div>
-            <div id="k-stok-convert" class="helper-pill"><i class="fa-solid fa-arrows-left-right"></i> Konversi: 0 Liter</div>
+            <div id="k-stok-convert" class="helper-pill"><i class="fa-solid fa-arrows-left-right"></i> Konversi Otomatis: 0 Liter</div>
             <div class="form-group">
               <label for="k-stok-catatan">Catatan</label>
               <input id="k-stok-catatan" type="text" placeholder="Contoh: Pengisian tangki pagi dari Bos" />
@@ -427,21 +413,26 @@
 
     <main class="container container-bos">
       <!-- KPI UTAMA (SESUAI OMSET DEPOT) -->
-      <section class="kpi-grid-3" aria-label="Ringkasan kas utama">
+      <section class="kpi-grid-4" aria-label="Ringkasan kas utama">
         <div class="card kpi-card kpi-bos status-sinkron">
           <span class="kpi-label">SALDO KAS BERSIH</span>
           <div id="b-kpi-kas" class="kpi-val-bos text-blue">Rp0</div>
-          <span class="kpi-sub">Total Pemasukan dikurangi Pengeluaran</span>
+          <span class="kpi-sub">Setoran Bos dikurangi Pengeluaran</span>
         </div>
         <div class="card kpi-card kpi-bos status-sinkron">
-          <span class="kpi-label">[▲] TOTAL PEMASUKAN</span>
+          <span class="kpi-label">[▲] TOTAL SETORAN BOS</span>
           <div id="b-kpi-pemasukan" class="kpi-val-bos text-blue">Rp0</div>
-          <span class="kpi-sub">Akumulasi Setoran Bos (OMSET DEPOT)</span>
+          <span class="kpi-sub">Akumulasi OMSET DEPOT</span>
+        </div>
+        <div class="card kpi-card kpi-bos status-sinkron">
+          <span class="kpi-label">[▲] TOTAL UANG KOTOR</span>
+          <div id="b-kpi-kotor" class="kpi-val-bos text-blue">Rp0</div>
+          <span class="kpi-sub">Khusus Bos (Akumulasi Kasir)</span>
         </div>
         <div class="card kpi-card kpi-bos status-minus">
           <span class="kpi-label">[▼] TOTAL PENGELUARAN</span>
           <div id="b-kpi-pengeluaran" class="kpi-val-bos text-orange">Rp0</div>
-          <span class="kpi-sub">Akumulasi Kas Keluar (Cabang &amp; Pusat)</span>
+          <span class="kpi-sub">Kas Keluar (Cabang &amp; Pusat)</span>
         </div>
       </section>
 
@@ -451,15 +442,19 @@
         <div id="b-toren-grid" class="toren-grid-3"></div>
       </section>
 
-      <!-- NAVIGASI 2 TAB BOS -->
+      <!-- NAVIGASI 3 TAB BOS -->
       <nav class="tab-nav tab-nav-bos" role="tablist" aria-label="Menu owner">
         <button type="button" class="tab-btn active" data-btab="audit" role="tab" aria-selected="true">
           <i class="fa-solid fa-clipboard-check"></i>
-          <span>Audit Tutup Buku &amp; Arus Kas</span>
+          <span>Audit Harian &amp; Kas</span>
+        </button>
+        <button type="button" class="tab-btn" data-btab="laporan" role="tab" aria-selected="false">
+          <i class="fa-solid fa-chart-column"></i>
+          <span>Laporan Bulanan &amp; Keseluruhan</span>
         </button>
         <button type="button" class="tab-btn" data-btab="input" role="tab" aria-selected="false">
           <i class="fa-solid fa-bolt"></i>
-          <span>Input Cepat Bos &amp; Setting</span>
+          <span>Input Cepat &amp; Setting</span>
         </button>
       </nav>
 
@@ -494,6 +489,7 @@
 
           <div id="b-filtered-strip" class="filtered-strip">
             <div><span>Setoran Filter:</span> <strong id="b-f-pemasukan" class="text-blue">Rp0</strong></div>
+            <div><span>Uang Kotor Filter:</span> <strong id="b-f-kotor" class="text-blue">Rp0</strong></div>
             <div><span>QTY Meteran:</span> <strong id="b-f-qty">0 galon</strong></div>
             <div><span>Pengeluaran Filter:</span> <strong id="b-f-pengeluaran" class="text-orange">Rp0</strong></div>
             <div><span>Kejadian Minus:</span> <strong id="b-f-minus" class="text-orange">0 kali</strong></div>
@@ -522,7 +518,43 @@
         </section>
       </section>
 
-      <!-- TAB BOS 2: INPUT CEPAT BOS & SETTING -->
+      <!-- TAB BOS 2: LAPORAN BULANAN & KESELURUHAN -->
+      <section id="b-tab-laporan" class="tab-panel hidden">
+        <section class="card status-sinkron">
+          <div class="sheet-shortcut-head">
+            <div>
+              <h2 class="section-title-bos" style="margin-bottom:4px;"><i class="fa-solid fa-chart-pie"></i> Laporan Keseluruhan (Semua Waktu)</h2>
+              <p class="helper-text" style="margin-bottom:0;">Akumulasi lengkap seluruh transaksi, setoran, pengeluaran, dan stok air tangki dari semua cabang.</p>
+            </div>
+            <button id="b-btn-pdf-keseluruhan" type="button" class="btn btn-primary">
+              <i class="fa-solid fa-file-pdf"></i> UNDUH PDF KESELURUHAN
+            </button>
+          </div>
+          <div id="b-lap-keseluruhan-summary" class="laporan-metrics-grid"></div>
+          <h3 class="laporan-sub-heading">Rincian Per Cabang (Semua Waktu)</h3>
+          <div id="b-lap-keseluruhan-cabang" class="laporan-cabang-grid"></div>
+        </section>
+
+        <section class="card">
+          <div class="sheet-shortcut-head">
+            <div>
+              <h2 class="section-title-bos" style="margin-bottom:4px;"><i class="fa-solid fa-calendar-days"></i> Laporan Bulanan (Rekap Per Bulan)</h2>
+              <p class="helper-text" style="margin-bottom:0;">Pilih cabang untuk melihat rekap gabungan atau per cabang setiap bulannya.</p>
+            </div>
+          </div>
+          <div class="pill-group" id="b-laporan-branch-pills" style="margin-bottom:16px;">
+            <button type="button" class="pill-btn active" data-lcabang="SEMUA">SEMUA</button>
+            <button type="button" class="pill-btn" data-lcabang="Bacan">Bacan</button>
+            <button type="button" class="pill-btn" data-lcabang="Kaliawi">Kaliawi</button>
+            <button type="button" class="pill-btn" data-lcabang="Gedong Air">Gedong Air</button>
+          </div>
+          <div id="b-lap-bulanan-list" class="list-stack-bos">
+            <p class="empty-state">Belum ada data laporan bulanan.</p>
+          </div>
+        </section>
+      </section>
+
+      <!-- TAB BOS 3: INPUT CEPAT BOS & SETTING -->
       <section id="b-tab-input" class="tab-panel hidden">
         <div class="grid-2-bos">
           <div class="card">
@@ -536,20 +568,11 @@
                   <option value="Gedong Air">Gedong Air</option>
                 </select>
               </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="b-stok-vol">Volume Air *</label>
-                  <input id="b-stok-vol" type="text" inputmode="decimal" placeholder="Contoh: 5000 atau 5" required />
-                </div>
-                <div class="form-group">
-                  <label for="b-stok-satuan">Satuan</label>
-                  <select id="b-stok-satuan">
-                    <option value="LITER">Liter (L)</option>
-                    <option value="M3">Meter Kubik (m³)</option>
-                  </select>
-                </div>
+              <div class="form-group">
+                <label for="b-stok-vol">Volume Air (m³ / Kubik) *</label>
+                <input id="b-stok-vol" type="text" inputmode="decimal" placeholder="Contoh: 5 atau 2,5" required />
               </div>
-              <div id="b-stok-convert" class="helper-pill"><i class="fa-solid fa-arrows-left-right"></i> Konversi: 0 Liter</div>
+              <div id="b-stok-convert" class="helper-pill"><i class="fa-solid fa-arrows-left-right"></i> Konversi Otomatis: 0 Liter</div>
               <div class="form-group">
                 <label for="b-stok-tanggal">Tanggal</label>
                 <input id="b-stok-tanggal" type="date" />

@@ -581,10 +581,17 @@ function handleGetDashboard_(user, payload) {
     }).reverse();
 
     let qtyInputSesi = 0;
-    let uangKotorSesi = 0;
-    trxSesi.forEach(function (t) {
+    const trxSesiPublic = trxSesi.map(function (t) {
       qtyInputSesi += t.qtyGalon;
-      uangKotorSesi += t.totalKotor;
+      return {
+        idTrx: t.idTrx,
+        waktuInput: t.waktuInput,
+        tanggalSesi: t.tanggalSesi,
+        namaDepot: t.namaDepot,
+        pj: t.pj,
+        qtyGalon: t.qtyGalon,
+        hargaJual: t.hargaJual
+      };
     });
 
     const omsetBranch = allOmset.filter(function (o) {
@@ -612,10 +619,9 @@ function handleGetDashboard_(user, payload) {
       setting: cfg,
       sesiAktif: sesi,
       toren: torenBranch,
-      transaksiSesi: trxSesi,
+      transaksiSesi: trxSesiPublic,
       ringkasanSesi: {
         qtyInput: qtyInputSesi,
-        uangKotor: uangKotorSesi,
         tarifBos: cfg.tarifBos,
         pembagiLiter: cfg.pembagiLiter,
         uangMakan: cfg.uangMakan,
@@ -638,8 +644,42 @@ function handleGetDashboard_(user, payload) {
     return true;
   };
 
+  // Hitung uang kotor per (cabang|tanggal) dan total keseluruhan
+  const uangKotorByBranchDate = {};
+  let totalUangKotorAll = 0;
+  let uangKotorFiltered = 0;
+  allTrx.forEach(function (t) {
+    totalUangKotorAll += t.totalKotor;
+    const key = t.namaDepot + '|' + t.tanggalSesi;
+    uangKotorByBranchDate[key] = (uangKotorByBranchDate[key] || 0) + t.totalKotor;
+    if (matchFilter(t.tanggalSesi, t.namaDepot)) {
+      uangKotorFiltered += t.totalKotor;
+    }
+  });
+
   const filteredOmset = allOmset.filter(function (o) {
     return matchFilter(o.tanggal, o.namaDepot);
+  }).map(function (o) {
+    const key = o.namaDepot + '|' + o.tanggal;
+    return {
+      tanggal: o.tanggal,
+      namaDepot: o.namaDepot,
+      meteranAwal: o.meteranAwal,
+      meteranAkhir: o.meteranAkhir,
+      literKeluar: o.literKeluar,
+      qtyInput: o.qtyInput,
+      qtyMeteran: o.qtyMeteran,
+      selisih: o.selisih,
+      status: o.status,
+      alasan: o.alasan,
+      hargaBos: o.hargaBos,
+      jumlah: o.jumlah,
+      uangMakan: o.uangMakan,
+      total: o.total,
+      uangKotor: uangKotorByBranchDate[key] || 0,
+      idFotoAwal: o.idFotoAwal,
+      idFotoAkhir: o.idFotoAkhir
+    };
   }).reverse();
 
   const filteredPeng = allPeng.filter(function (p) {
@@ -662,6 +702,167 @@ function handleGetDashboard_(user, payload) {
   let pengeluaranFiltered = 0;
   filteredPeng.forEach(function (p) {
     pengeluaranFiltered += p.nominal;
+  });
+
+  // ---- Bangun Laporan Keseluruhan & Laporan Bulanan ----
+  const createEmptyStats_ = function (label) {
+    return {
+      namaDepot: label || '',
+      jumlahTutupBuku: 0,
+      qtyInput: 0,
+      qtyMeteran: 0,
+      literKeluar: 0,
+      stokMasukLiter: 0,
+      uangKotor: 0,
+      setoranBos: 0,
+      pengeluaran: 0,
+      kasBersih: 0,
+      minusCount: 0
+    };
+  };
+
+  const overallStats = createEmptyStats_('SEMUA');
+  const overallBranchMap = {};
+  BRANCHES.forEach(function (b) { overallBranchMap[b] = createEmptyStats_(b); });
+  let overallPengPusat = 0;
+
+  const monthlyMap = {};
+  const ensureMonth_ = function (ym) {
+    if (!ym || ym.length < 7) return null;
+    const key = ym.slice(0, 7);
+    if (!monthlyMap[key]) {
+      const mBranch = {};
+      BRANCHES.forEach(function (b) { mBranch[b] = createEmptyStats_(b); });
+      monthlyMap[key] = {
+        bulan: key,
+        overall: createEmptyStats_('SEMUA'),
+        branchMap: mBranch,
+        pengeluaranPusat: 0
+      };
+    }
+    return monthlyMap[key];
+  };
+
+  allOmset.forEach(function (o) {
+    overallStats.jumlahTutupBuku += 1;
+    overallStats.qtyInput += o.qtyInput;
+    overallStats.qtyMeteran += o.qtyMeteran;
+    overallStats.literKeluar += o.literKeluar;
+    overallStats.setoranBos += o.total;
+    if (o.selisih < 0) overallStats.minusCount += 1;
+
+    if (overallBranchMap[o.namaDepot]) {
+      const cb = overallBranchMap[o.namaDepot];
+      cb.jumlahTutupBuku += 1;
+      cb.qtyInput += o.qtyInput;
+      cb.qtyMeteran += o.qtyMeteran;
+      cb.literKeluar += o.literKeluar;
+      cb.setoranBos += o.total;
+      if (o.selisih < 0) cb.minusCount += 1;
+    }
+
+    const mo = ensureMonth_(o.tanggal);
+    if (mo) {
+      mo.overall.jumlahTutupBuku += 1;
+      mo.overall.qtyInput += o.qtyInput;
+      mo.overall.qtyMeteran += o.qtyMeteran;
+      mo.overall.literKeluar += o.literKeluar;
+      mo.overall.setoranBos += o.total;
+      if (o.selisih < 0) mo.overall.minusCount += 1;
+      if (mo.branchMap[o.namaDepot]) {
+        const mb = mo.branchMap[o.namaDepot];
+        mb.jumlahTutupBuku += 1;
+        mb.qtyInput += o.qtyInput;
+        mb.qtyMeteran += o.qtyMeteran;
+        mb.literKeluar += o.literKeluar;
+        mb.setoranBos += o.total;
+        if (o.selisih < 0) mb.minusCount += 1;
+      }
+    }
+  });
+
+  allTrx.forEach(function (t) {
+    overallStats.uangKotor += t.totalKotor;
+    if (overallBranchMap[t.namaDepot]) {
+      overallBranchMap[t.namaDepot].uangKotor += t.totalKotor;
+    }
+    const mo = ensureMonth_(t.tanggalSesi);
+    if (mo) {
+      mo.overall.uangKotor += t.totalKotor;
+      if (mo.branchMap[t.namaDepot]) {
+        mo.branchMap[t.namaDepot].uangKotor += t.totalKotor;
+      }
+    }
+  });
+
+  allPeng.forEach(function (p) {
+    overallStats.pengeluaran += p.nominal;
+    if (p.namaDepot === 'PUSAT') {
+      overallPengPusat += p.nominal;
+    } else if (overallBranchMap[p.namaDepot]) {
+      overallBranchMap[p.namaDepot].pengeluaran += p.nominal;
+    }
+    const mo = ensureMonth_(p.tanggal);
+    if (mo) {
+      mo.overall.pengeluaran += p.nominal;
+      if (p.namaDepot === 'PUSAT') {
+        mo.pengeluaranPusat += p.nominal;
+      } else if (mo.branchMap[p.namaDepot]) {
+        mo.branchMap[p.namaDepot].pengeluaran += p.nominal;
+      }
+    }
+  });
+
+  allStok.forEach(function (s) {
+    overallStats.stokMasukLiter += s.volumeLiter;
+    if (overallBranchMap[s.namaDepot]) {
+      overallBranchMap[s.namaDepot].stokMasukLiter += s.volumeLiter;
+    }
+    const mo = ensureMonth_(s.tanggal);
+    if (mo) {
+      mo.overall.stokMasukLiter += s.volumeLiter;
+      if (mo.branchMap[s.namaDepot]) {
+        mo.branchMap[s.namaDepot].stokMasukLiter += s.volumeLiter;
+      }
+    }
+  });
+
+  overallStats.kasBersih = overallStats.setoranBos - overallStats.pengeluaran;
+  const overallPerCabang = BRANCHES.map(function (b) {
+    const cb = overallBranchMap[b];
+    cb.kasBersih = cb.setoranBos - cb.pengeluaran;
+    return cb;
+  });
+
+  const laporanKeseluruhan = {
+    overall: overallStats,
+    perCabang: overallPerCabang,
+    pengeluaranPusat: overallPengPusat
+  };
+
+  const laporanBulanan = Object.keys(monthlyMap).sort().reverse().map(function (ym) {
+    const mo = monthlyMap[ym];
+    mo.overall.kasBersih = mo.overall.setoranBos - mo.overall.pengeluaran;
+    const perCabang = BRANCHES.map(function (b) {
+      const mb = mo.branchMap[b];
+      mb.kasBersih = mb.setoranBos - mb.pengeluaran;
+      return mb;
+    });
+    return {
+      bulan: ym,
+      jumlahTutupBuku: mo.overall.jumlahTutupBuku,
+      qtyInput: mo.overall.qtyInput,
+      qtyMeteran: mo.overall.qtyMeteran,
+      literKeluar: mo.overall.literKeluar,
+      stokMasukLiter: mo.overall.stokMasukLiter,
+      uangKotor: mo.overall.uangKotor,
+      setoranBos: mo.overall.setoranBos,
+      pengeluaran: mo.overall.pengeluaran,
+      kasBersih: mo.overall.kasBersih,
+      minusCount: mo.overall.minusCount,
+      pengeluaranPusat: mo.pengeluaranPusat,
+      perCabang: perCabang
+    };
   });
 
   // Ringkasan sesi berjalan hari ini per cabang untuk Bos
@@ -700,11 +901,13 @@ function handleGetDashboard_(user, payload) {
     folderId: PropertiesService.getScriptProperties().getProperty('FOLDER_ID') || '',
     summaryAll: {
       pemasukan: totalPemasukanAll,
+      uangKotor: totalUangKotorAll,
       pengeluaran: totalPengeluaranAll,
       kas: totalPemasukanAll - totalPengeluaranAll
     },
     summaryFiltered: {
       pemasukan: pemasukanFiltered,
+      uangKotor: uangKotorFiltered,
       pengeluaran: pengeluaranFiltered,
       kas: pemasukanFiltered - pengeluaranFiltered,
       qtyMeteran: qtyMeteranFiltered,
@@ -716,7 +919,9 @@ function handleGetDashboard_(user, payload) {
     riwayatOmset: filteredOmset,
     pengeluaran: filteredPeng,
     pengeluaranAllForPdf: allPeng.slice().reverse(),
-    stokTangki: filteredStok
+    stokTangki: filteredStok,
+    laporanKeseluruhan: laporanKeseluruhan,
+    laporanBulanan: laporanBulanan
   };
 }
 
@@ -1086,7 +1291,7 @@ function handleSimpanStokTangki_(user, payload) {
     return { ok: false, error: 'Cabang tujuan air tangki tidak valid.' };
   }
   const rawVol = parseNumberID_(payload.volume);
-  const satuan = String(payload.satuan || 'LITER').toUpperCase();
+  const satuan = String(payload.satuan || 'M3').toUpperCase();
   if (isNaN(rawVol) || rawVol <= 0) {
     return { ok: false, error: 'Volume air tangki harus lebih dari 0.' };
   }

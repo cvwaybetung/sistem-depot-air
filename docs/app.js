@@ -19,7 +19,8 @@ const state = {
     cabang: 'SEMUA',
     bulan: '',
     tanggal: ''
-  }
+  },
+  laporanCabang: 'SEMUA'
 };
 
 // =========================================================================
@@ -231,6 +232,7 @@ function switchBosTab(tabName) {
     btn.setAttribute('aria-selected', String(active));
   });
   $('b-tab-audit').classList.toggle('hidden', tabName !== 'audit');
+  $('b-tab-laporan').classList.toggle('hidden', tabName !== 'laporan');
   $('b-tab-input').classList.toggle('hidden', tabName !== 'input');
 }
 
@@ -692,13 +694,12 @@ function renderKaryawanDashboard(data) {
   $('k-btn-foto-buka').className = `btn btn-block ${sudahBuka ? 'btn-outline' : 'btn-orange'}`;
   $('k-btn-lihat-foto-buka').classList.toggle('hidden', !sudahBuka);
 
-  // Ringkasan Sesi Berjalan
+  // Ringkasan Sesi Berjalan (tanpa uang kotor untuk karyawan)
   $('k-sum-qty').textContent = `${formatNumber(ringkasanSesi.qtyInput)} gln`;
-  $('k-sum-kotor').textContent = formatRupiah(ringkasanSesi.uangKotor);
   $('k-sum-setoran').textContent = formatRupiah(ringkasanSesi.estimasiSetoranByInput);
   $('k-sum-setoran-note').textContent = `Tarif ${formatRupiah(setting.tarifBos)} - Makan ${formatRupiah(setting.uangMakan)}`;
 
-  // Daftar Transaksi Sesi
+  // Daftar Transaksi Sesi (tanpa nominal uang kotor)
   $('k-trx-count').textContent = `${transaksiSesi.length} trx`;
   if (transaksiSesi.length === 0) {
     $('k-trx-list').innerHTML = `<p class="empty-state">Belum ada penjualan pada sesi ${escapeHtml(sesiAktif.tanggalSesi)}.</p>`;
@@ -706,11 +707,10 @@ function renderKaryawanDashboard(data) {
     $('k-trx-list').innerHTML = transaksiSesi.map((t) => `
       <div class="list-item">
         <div class="list-item-main">
-          <div class="list-item-title">${formatNumber(t.qtyGalon)} Galon &times; ${formatRupiah(t.hargaJual)}</div>
-          <div class="list-item-sub">${escapeHtml(t.waktuInput)} &bull; ${escapeHtml(t.pj)}</div>
+          <div class="list-item-title">${formatNumber(t.qtyGalon)} Galon</div>
+          <div class="list-item-sub">Harga @ ${formatRupiah(t.hargaJual)} &bull; ${escapeHtml(t.waktuInput)} &bull; ${escapeHtml(t.pj)}</div>
         </div>
         <div class="list-item-right">
-          <strong class="text-blue">${formatRupiah(t.totalKotor)}</strong>
           <button type="button" class="btn btn-orange-outline btn-sm" data-del-trx="${escapeHtml(t.idTrx)}" title="Hapus transaksi">
             <i class="fa-solid fa-trash"></i>
           </button>
@@ -774,9 +774,10 @@ function renderBosDashboard(data) {
   $('b-link-sheet-card').href = state.spreadsheetUrl;
   $('b-header-meta').textContent = `Login: ${data.user.namaPj} • Update: ${data.serverTime}`;
 
-  // 3 KPI Utama
+  // 4 KPI Utama (Uang Kotor khusus Bos)
   $('b-kpi-kas').textContent = formatRupiah(data.summaryAll.kas);
   $('b-kpi-pemasukan').textContent = formatRupiah(data.summaryAll.pemasukan);
+  $('b-kpi-kotor').textContent = formatRupiah(data.summaryAll.uangKotor || 0);
   $('b-kpi-pengeluaran').textContent = formatRupiah(data.summaryAll.pengeluaran);
 
   // Panel Monitoring Toren 3 Cabang
@@ -830,6 +831,7 @@ function renderBosDashboard(data) {
 
   // Filtered Summary Strip
   $('b-f-pemasukan').textContent = formatRupiah(data.summaryFiltered.pemasukan);
+  $('b-f-kotor').textContent = formatRupiah(data.summaryFiltered.uangKotor || 0);
   $('b-f-qty').textContent = `${formatNumber(data.summaryFiltered.qtyMeteran)} galon`;
   $('b-f-pengeluaran').textContent = formatRupiah(data.summaryFiltered.pengeluaran);
   $('b-f-minus').textContent = `${formatNumber(data.summaryFiltered.minusCount)} kali`;
@@ -891,6 +893,274 @@ function renderBosDashboard(data) {
       <div><span>Meteran Mulai</span><strong>${formatMeteran(cfg.meteranAwalMulai)} L</strong></div>
     </div>
   `).join('');
+
+  // Render Tab Laporan Bulanan & Keseluruhan
+  renderBosLaporan(data);
+}
+
+const NAMA_BULAN_ID = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+function formatBulanID(ym) {
+  const m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return ym || '-';
+  const idx = parseInt(m[2], 10) - 1;
+  return `${NAMA_BULAN_ID[idx] || m[2]} ${m[1]}`;
+}
+
+function renderStatsMetricBoxes(st) {
+  return `
+    <div class="metric-box metric-highlight">
+      <span>Saldo Kas Bersih</span>
+      <strong class="text-blue">${formatRupiah(st.kasBersih)}</strong>
+    </div>
+    <div class="metric-box metric-highlight">
+      <span>[▲] Setoran Bos</span>
+      <strong class="text-blue">${formatRupiah(st.setoranBos)}</strong>
+    </div>
+    <div class="metric-box metric-highlight">
+      <span>[▲] Uang Kotor Kasir</span>
+      <strong class="text-blue">${formatRupiah(st.uangKotor)}</strong>
+    </div>
+    <div class="metric-box metric-highlight-orange">
+      <span>[▼] Total Pengeluaran</span>
+      <strong class="text-orange">${formatRupiah(st.pengeluaran)}</strong>
+    </div>
+    <div class="metric-box">
+      <span>QTY Meteran / Input</span>
+      <strong>${formatNumber(st.qtyMeteran)} / ${formatNumber(st.qtyInput)} gln</strong>
+    </div>
+    <div class="metric-box ${st.minusCount > 0 ? 'metric-highlight-orange' : ''}">
+      <span>Tutup Buku / Minus / Stok Masuk</span>
+      <strong>${st.jumlahTutupBuku}x &bull; ${st.minusCount} minus &bull; ${formatNumber(st.stokMasukLiter)} L</strong>
+    </div>
+  `;
+}
+
+function renderBranchStatsCard(cb) {
+  return `
+    <div class="laporan-cabang-card">
+      <h4>
+        <span>Depot ${escapeHtml(cb.namaDepot)}</span>
+        <span class="badge ${cb.minusCount > 0 ? 'badge-orange' : 'badge-blue'}">${cb.minusCount > 0 ? `[⚠] ${cb.minusCount} Minus` : '[✓] Aman'}</span>
+      </h4>
+      <div class="laporan-kv"><span>Kas Bersih</span><strong class="text-blue">${formatRupiah(cb.kasBersih)}</strong></div>
+      <div class="laporan-kv"><span>Setoran Bos</span><strong>${formatRupiah(cb.setoranBos)}</strong></div>
+      <div class="laporan-kv"><span>Uang Kotor Kasir</span><strong class="text-blue">${formatRupiah(cb.uangKotor)}</strong></div>
+      <div class="laporan-kv"><span>Pengeluaran</span><strong class="text-orange">${formatRupiah(cb.pengeluaran)}</strong></div>
+      <div class="laporan-kv"><span>QTY Meteran / Input</span><strong>${formatNumber(cb.qtyMeteran)} / ${formatNumber(cb.qtyInput)} gln</strong></div>
+      <div class="laporan-kv"><span>Liter Keluar</span><strong>${formatNumber(cb.literKeluar)} L</strong></div>
+      <div class="laporan-kv"><span>Stok Air Masuk</span><strong>${formatNumber(cb.stokMasukLiter)} L</strong></div>
+      <div class="laporan-kv"><span>Jumlah Tutup Buku</span><strong>${cb.jumlahTutupBuku} hari</strong></div>
+    </div>
+  `;
+}
+
+function renderBosLaporan(data) {
+  const lapAll = data.laporanKeseluruhan;
+  const lapBulan = data.laporanBulanan || [];
+  if (!lapAll) return;
+
+  // Laporan Keseluruhan
+  $('b-lap-keseluruhan-summary').innerHTML = renderStatsMetricBoxes(lapAll.overall) + (
+    lapAll.pengeluaranPusat > 0
+      ? `<div class="laporan-pusat-note" style="grid-column:1/-1;">[▼] Termasuk Pengeluaran PUSAT (Semua Waktu): ${formatRupiah(lapAll.pengeluaranPusat)}</div>`
+      : ''
+  );
+  $('b-lap-keseluruhan-cabang').innerHTML = (lapAll.perCabang || []).map(renderBranchStatsCard).join('');
+
+  // Laporan Bulanan (difilter state.laporanCabang)
+  const filterCab = state.laporanCabang || 'SEMUA';
+  if (lapBulan.length === 0) {
+    $('b-lap-bulanan-list').innerHTML = `<p class="empty-state">Belum ada data transaksi atau tutup buku untuk dirangkum per bulan.</p>`;
+    return;
+  }
+
+  $('b-lap-bulanan-list').innerHTML = lapBulan.map((mo, idx) => {
+    const viewStats = filterCab === 'SEMUA'
+      ? mo
+      : ((mo.perCabang || []).find((c) => c.namaDepot === filterCab) || {
+          namaDepot: filterCab, jumlahTutupBuku: 0, qtyInput: 0, qtyMeteran: 0,
+          literKeluar: 0, stokMasukLiter: 0, uangKotor: 0, setoranBos: 0,
+          pengeluaran: 0, kasBersih: 0, minusCount: 0
+        });
+    const isMinus = viewStats.minusCount > 0;
+    const cardCls = isMinus ? 'card-white-minus' : 'card-white-sinkron';
+    const showBranches = filterCab === 'SEMUA';
+    return `
+      <article class="${cardCls}">
+        <div class="audit-card-head">
+          <div>
+            <div class="audit-title">${escapeHtml(formatBulanID(mo.bulan))} &bull; ${escapeHtml(filterCab === 'SEMUA' ? 'Semua Cabang' : 'Depot ' + filterCab)}</div>
+            <div class="list-item-sub">Tutup Buku: ${viewStats.jumlahTutupBuku} hari &bull; Air Keluar: ${formatNumber(viewStats.literKeluar)} L &bull; Stok Masuk: ${formatNumber(viewStats.stokMasukLiter)} L</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span class="badge ${isMinus ? 'badge-orange' : 'badge-blue'}">${isMinus ? `[⚠] ${viewStats.minusCount} Minus` : '[✓] Tanpa Minus'}</span>
+            <button type="button" class="btn btn-primary" data-pdf-bulan="${idx}">
+              <i class="fa-solid fa-file-pdf"></i> UNDUH PDF BULAN INI
+            </button>
+          </div>
+        </div>
+        <div class="laporan-metrics-grid" style="margin-bottom:${showBranches ? '14px' : '0'};">
+          ${renderStatsMetricBoxes(viewStats)}
+        </div>
+        ${(showBranches && mo.pengeluaranPusat > 0) ? `
+          <div class="laporan-pusat-note" style="margin-bottom:14px;">[▼] Pengeluaran PUSAT Bulan Ini: ${formatRupiah(mo.pengeluaranPusat)}</div>
+        ` : ''}
+        ${showBranches ? `
+          <div class="laporan-cabang-grid">
+            ${(mo.perCabang || []).map(renderBranchStatsCard).join('')}
+          </div>
+        ` : ''}
+      </article>
+    `;
+  }).join('');
+
+  $('b-lap-bulanan-list').querySelectorAll('[data-pdf-bulan]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.pdfBulan);
+      const mo = lapBulan[idx];
+      if (mo) downloadLaporanBulananPdf(mo, filterCab);
+    });
+  });
+}
+
+function drawSummaryPdfPage_(doc, title, subtitle, stats, perCabang, pengPusat) {
+  const margin = 16;
+  const pageW = 210;
+  const contentW = pageW - margin * 2;
+  let y = 18;
+
+  doc.setFillColor(0, 90, 181);
+  doc.rect(0, 0, pageW, 34, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.text(title, margin, 15);
+  doc.setFontSize(10.5);
+  doc.setFont('helvetica', 'normal');
+  doc.text(subtitle, margin, 25);
+
+  y = 46;
+  doc.setTextColor(17, 24, 39);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('1. RINGKASAN KEUANGAN & PRODUKSI', margin, y);
+  y += 3;
+  doc.setDrawColor(0, 90, 181);
+  doc.setLineWidth(0.7);
+  doc.line(margin, y, margin + contentW, y);
+  y += 8;
+
+  const drawRow = (label, value, boldVal = false) => {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(55, 65, 81);
+    doc.text(label, margin, y);
+    doc.setFont('helvetica', boldVal ? 'bold' : 'normal');
+    doc.setTextColor(17, 24, 39);
+    doc.text(String(value), margin + contentW, y, { align: 'right' });
+    y += 7;
+  };
+
+  drawRow('Total Tutup Buku', `${stats.jumlahTutupBuku} hari`);
+  drawRow('Total QTY Input Kasir', `${formatNumber(stats.qtyInput)} galon`);
+  drawRow('Total QTY Meteran (Acuan)', `${formatNumber(stats.qtyMeteran)} galon`, true);
+  drawRow('Total Air Keluar', `${formatNumber(stats.literKeluar)} Liter`);
+  drawRow('Total Stok Air Tangki Masuk', `${formatNumber(stats.stokMasukLiter)} Liter`);
+  drawRow('Total Kejadian Minus', `${stats.minusCount} kali`, stats.minusCount > 0);
+  drawRow('Total Uang Kotor Kasir', formatRupiah(stats.uangKotor), true);
+  drawRow('Total Setoran Bos (Pemasukan)', formatRupiah(stats.setoranBos), true);
+  drawRow('Total Pengeluaran', formatRupiah(stats.pengeluaran), true);
+  if (pengPusat > 0) {
+    drawRow('  (Termasuk Pengeluaran PUSAT)', formatRupiah(pengPusat));
+  }
+
+  doc.setFillColor(232, 241, 250);
+  doc.setDrawColor(0, 90, 181);
+  doc.rect(margin, y, contentW, 12, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12.5);
+  doc.setTextColor(0, 90, 181);
+  doc.text('SALDO KAS BERSIH', margin + 4, y + 8);
+  doc.text(formatRupiah(stats.kasBersih), margin + contentW - 4, y + 8, { align: 'right' });
+  y += 22;
+
+  if (Array.isArray(perCabang) && perCabang.length > 0) {
+    doc.setTextColor(17, 24, 39);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('2. RINCIAN PER CABANG', margin, y);
+    y += 3;
+    doc.setDrawColor(0, 90, 181);
+    doc.line(margin, y, margin + contentW, y);
+    y += 8;
+
+    perCabang.forEach((cb) => {
+      if (y > 245) {
+        doc.addPage();
+        y = 20;
+      }
+      doc.setFillColor(249, 250, 251);
+      doc.setDrawColor(209, 213, 219);
+      doc.rect(margin, y - 2, contentW, 28, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11.5);
+      doc.setTextColor(0, 90, 181);
+      doc.text(`Depot ${cb.namaDepot} (${cb.jumlahTutupBuku} hari, ${cb.minusCount} minus)`, margin + 3, y + 4);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.8);
+      doc.setTextColor(17, 24, 39);
+      doc.text(`Uang Kotor: ${formatRupiah(cb.uangKotor)}   |   Setoran Bos: ${formatRupiah(cb.setoranBos)}`, margin + 3, y + 11);
+      doc.text(`Pengeluaran: ${formatRupiah(cb.pengeluaran)}   |   Kas Bersih: ${formatRupiah(cb.kasBersih)}`, margin + 3, y + 17);
+      doc.text(`QTY Meteran/Input: ${formatNumber(cb.qtyMeteran)}/${formatNumber(cb.qtyInput)} gln   |   Keluar: ${formatNumber(cb.literKeluar)} L   |   Stok Masuk: ${formatNumber(cb.stokMasukLiter)} L`, margin + 3, y + 23);
+      y += 34;
+    });
+  }
+
+  doc.setDrawColor(209, 213, 219);
+  doc.line(margin, 278, margin + contentW, 278);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(107, 114, 128);
+  doc.text(`Dicetak otomatis dari Sistem Pembukuan Depot Air • ${getLocalTimestampStr()} WIB`, margin, 284);
+}
+
+function downloadLaporanKeseluruhanPdf(lap) {
+  if (!lap) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  drawSummaryPdfPage_(
+    doc,
+    'LAPORAN KESELURUHAN DEPOT AIR',
+    `Semua Waktu • Cabang Bacan, Kaliawi & Gedong Air • Cetak: ${getLocalTimestampStr()}`,
+    lap.overall,
+    lap.perCabang,
+    lap.pengeluaranPusat
+  );
+  doc.save(`Laporan_Keseluruhan_Depot_${getLocalDateStr()}.pdf`);
+}
+
+function downloadLaporanBulananPdf(monthObj, cabangFilter) {
+  if (!monthObj) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const isAll = cabangFilter === 'SEMUA';
+  const stats = isAll
+    ? monthObj
+    : ((monthObj.perCabang || []).find((c) => c.namaDepot === cabangFilter) || monthObj);
+  drawSummaryPdfPage_(
+    doc,
+    `LAPORAN BULANAN DEPOT AIR`,
+    `Periode: ${formatBulanID(monthObj.bulan)} • ${isAll ? 'Semua Cabang' : 'Depot ' + cabangFilter}`,
+    stats,
+    isAll ? monthObj.perCabang : [],
+    isAll ? monthObj.pengeluaranPusat : 0
+  );
+  const safeCab = isAll ? 'Semua' : cabangFilter.replace(/\s+/g, '_');
+  doc.save(`Laporan_Bulanan_${monthObj.bulan}_${safeCab}.pdf`);
 }
 
 function renderAuditCardHtml(o, idx, prefix) {
@@ -934,6 +1204,7 @@ function renderAuditCardHtml(o, idx, prefix) {
 
       <div class="list-item-sub" style="margin-bottom:10px;">
         Rincian Setoran: ${formatNumber(o.qtyMeteran)} &times; ${formatRupiah(o.hargaBos)} (${formatRupiah(o.jumlah)}) &minus; Uang Makan ${formatRupiah(o.uangMakan)} = <strong>${formatRupiah(o.total)}</strong>
+        ${prefix === 'b' ? `<br/><strong>Uang Kotor Kasir (Khusus Bos):</strong> <span class="text-blue">${formatRupiah(o.uangKotor || 0)}</span>` : ''}
       </div>
 
       ${(!isSinkron && o.alasan) ? `
@@ -1077,15 +1348,14 @@ function updateTutupBukuCalc() {
   }
 }
 
-function updateStokConvert(inputId, selectId, outId) {
+function updateStokConvert(inputId, outId) {
   const val = parseMeteran($(inputId).value);
-  const sat = $(selectId).value;
   if (isNaN(val) || val <= 0) {
-    $(outId).innerHTML = `<i class="fa-solid fa-arrows-left-right"></i> Konversi: 0 Liter`;
+    $(outId).innerHTML = `<i class="fa-solid fa-arrows-left-right"></i> Konversi Otomatis: 0 Liter`;
     return;
   }
-  const liters = sat === 'M3' ? Math.round(val * 1000) : Math.round(val);
-  $(outId).innerHTML = `<i class="fa-solid fa-arrows-left-right"></i> Konversi: <strong>${formatNumber(liters)} Liter</strong>`;
+  const liters = Math.round(val * 1000);
+  $(outId).innerHTML = `<i class="fa-solid fa-arrows-left-right"></i> Konversi Otomatis: <strong>${formatNumber(liters)} Liter</strong> (${val.toLocaleString('id-ID')} m³)`;
 }
 
 // =========================================================================
@@ -1345,10 +1615,9 @@ async function handleSimpanPengeluaranKaryawan(e) {
 async function handleSimpanStokKaryawan(e) {
   e.preventDefault();
   const volume = $('k-stok-vol').value.trim();
-  const satuan = $('k-stok-satuan').value;
   const catatan = $('k-stok-catatan').value.trim();
   if (!volume || isNaN(parseMeteran(volume)) || parseMeteran(volume) <= 0) {
-    Swal.fire({ icon: 'warning', title: 'Volume Tidak Valid', text: 'Masukkan volume air lebih dari 0.' });
+    Swal.fire({ icon: 'warning', title: 'Volume Tidak Valid', text: 'Masukkan volume air dalam satuan kubik (m³), lebih dari 0.' });
     return;
   }
   showLoading('Menyimpan stok air tangki...');
@@ -1356,11 +1625,11 @@ async function handleSimpanStokKaryawan(e) {
     const res = await apiCall('simpanStokTangki', {
       cabang: state.dashboard.cabang,
       volume,
-      satuan,
+      satuan: 'M3',
       catatan
     });
     $('k-form-stok').reset();
-    updateStokConvert('k-stok-vol', 'k-stok-satuan', 'k-stok-convert');
+    updateStokConvert('k-stok-vol', 'k-stok-convert');
     await loadDashboard(false);
     Swal.fire({ icon: 'success', title: 'Stok Tangki Bertambah', text: res.message });
   } catch (err) {
@@ -1374,11 +1643,10 @@ async function handleSimpanStokBos(e) {
   e.preventDefault();
   const cabang = $('b-stok-cabang').value;
   const volume = $('b-stok-vol').value.trim();
-  const satuan = $('b-stok-satuan').value;
   const tanggal = $('b-stok-tanggal').value;
   const catatan = $('b-stok-catatan').value.trim();
   if (!volume || isNaN(parseMeteran(volume)) || parseMeteran(volume) <= 0) {
-    Swal.fire({ icon: 'warning', title: 'Volume Tidak Valid', text: 'Masukkan volume air lebih dari 0.' });
+    Swal.fire({ icon: 'warning', title: 'Volume Tidak Valid', text: 'Masukkan volume air dalam satuan kubik (m³), lebih dari 0.' });
     return;
   }
   showLoading('Menyimpan kiriman air tangki...');
@@ -1386,13 +1654,13 @@ async function handleSimpanStokBos(e) {
     const res = await apiCall('simpanStokTangki', {
       cabang,
       volume,
-      satuan,
+      satuan: 'M3',
       tanggal,
       catatan
     });
     $('b-stok-vol').value = '';
     $('b-stok-catatan').value = '';
-    updateStokConvert('b-stok-vol', 'b-stok-satuan', 'b-stok-convert');
+    updateStokConvert('b-stok-vol', 'b-stok-convert');
     await loadDashboard(false);
     Swal.fire({ icon: 'success', title: 'Berhasil Dicatat', text: res.message });
   } catch (err) {
@@ -1527,8 +1795,7 @@ function initEvents() {
   // Pengeluaran & Air Tangki Karyawan
   $('k-form-pengeluaran').addEventListener('submit', handleSimpanPengeluaranKaryawan);
   $('k-form-stok').addEventListener('submit', handleSimpanStokKaryawan);
-  $('k-stok-vol').addEventListener('input', () => updateStokConvert('k-stok-vol', 'k-stok-satuan', 'k-stok-convert'));
-  $('k-stok-satuan').addEventListener('change', () => updateStokConvert('k-stok-vol', 'k-stok-satuan', 'k-stok-convert'));
+  $('k-stok-vol').addEventListener('input', () => updateStokConvert('k-stok-vol', 'k-stok-convert'));
 
   // Filter Bos
   document.querySelectorAll('#b-branch-pills .pill-btn').forEach((btn) => {
@@ -1569,10 +1836,24 @@ function initEvents() {
   const today = getLocalDateStr();
   $('b-stok-tanggal').value = today;
   $('b-peng-tanggal').value = today;
-  $('b-stok-vol').addEventListener('input', () => updateStokConvert('b-stok-vol', 'b-stok-satuan', 'b-stok-convert'));
-  $('b-stok-satuan').addEventListener('change', () => updateStokConvert('b-stok-vol', 'b-stok-satuan', 'b-stok-convert'));
+  $('b-stok-vol').addEventListener('input', () => updateStokConvert('b-stok-vol', 'b-stok-convert'));
   $('b-form-stok').addEventListener('submit', handleSimpanStokBos);
   $('b-form-peng').addEventListener('submit', handleSimpanPengeluaranBos);
+
+  // Laporan Bulanan & Keseluruhan Bos
+  $('b-btn-pdf-keseluruhan').addEventListener('click', () => {
+    downloadLaporanKeseluruhanPdf(state.dashboard?.laporanKeseluruhan);
+  });
+  document.querySelectorAll('#b-laporan-branch-pills .pill-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#b-laporan-branch-pills .pill-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.laporanCabang = btn.dataset.lcabang;
+      if (state.dashboard && state.dashboard.role === 'OWNER') {
+        renderBosLaporan(state.dashboard);
+      }
+    });
+  });
 
   // Modal close handlers
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
