@@ -20,7 +20,8 @@ const state = {
     bulan: '',
     tanggal: ''
   },
-  laporanCabang: 'SEMUA'
+  laporanCabang: 'SEMUA',
+  deferredInstallPrompt: null
 };
 
 // =========================================================================
@@ -1921,6 +1922,150 @@ function initEvents() {
     const cleanWa = String(r.noWaBos || '').replace(/[^\d]/g, '');
     window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(buildWaSummaryText(r))}`, '_blank', 'noopener');
   });
+
+  // Tombol Install Aplikasi PWA (Android & iPhone)
+  document.querySelectorAll('[data-install-app]').forEach((btn) => {
+    btn.addEventListener('click', handleInstallAppClick);
+  });
+}
+
+// =========================================================================
+// 10B. INSTALL APLIKASI PWA (ANDROID, IPHONE & DESKTOP)
+// =========================================================================
+
+function isStandaloneApp() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function detectInstallPlatform() {
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isInApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|Twitter|WhatsApp|wv\)/i.test(ua);
+  const isIOSNonSafari = isIOS && /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|FBAN|FBAV|Instagram|WhatsApp/i.test(ua);
+  return { isIOS, isAndroid, isInApp, isIOSNonSafari };
+}
+
+function updateInstallButtonsVisibility() {
+  const installed = isStandaloneApp();
+  document.querySelectorAll('[data-install-app]').forEach((btn) => {
+    btn.classList.toggle('hidden', installed);
+  });
+}
+
+async function copyAppLinkToClipboard() {
+  const url = `${window.location.origin}${window.location.pathname}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: 'success',
+      title: 'Link aplikasi disalin!',
+      showConfirmButton: false,
+      timer: 2000
+    });
+  } catch {
+    Swal.fire({ icon: 'info', title: 'Salin Link Ini', input: 'text', inputValue: url, confirmButtonText: 'Tutup' });
+  }
+}
+
+async function handleInstallAppClick() {
+  if (isStandaloneApp()) {
+    Swal.fire({ icon: 'success', title: 'Sudah Terinstall', text: 'Aplikasi Depot Air sudah berjalan dalam mode terinstall.' });
+    return;
+  }
+
+  // Jalur 1: Native 1-klik Install Prompt (Chrome Android, Samsung Internet, Edge, Desktop)
+  if (state.deferredInstallPrompt) {
+    try {
+      state.deferredInstallPrompt.prompt();
+      const choice = await state.deferredInstallPrompt.userChoice;
+      if (choice && choice.outcome === 'accepted') {
+        state.deferredInstallPrompt = null;
+        updateInstallButtonsVisibility();
+      }
+      return;
+    } catch {
+      // Lanjut ke panduan manual
+    }
+  }
+
+  const { isIOS, isIOSNonSafari, isInApp } = detectInstallPlatform();
+
+  // Jalur 2: iPhone / iPad (iOS)
+  if (isIOS) {
+    const warnHtml = (isIOSNonSafari || isInApp)
+      ? `<div class="install-hint-warn">[⚠] Anda sedang membuka lewat browser dalam aplikasi / bukan Safari. <strong>Salin link lalu buka di Safari</strong> agar tombol Tambah ke Layar Utama muncul.</div>`
+      : '';
+    const res = await Swal.fire({
+      title: 'Install di iPhone / iPad',
+      html: `
+        ${warnHtml}
+        <ol class="install-steps-list">
+          <li><span class="install-step-num">1</span><span>Tekan tombol <strong>Share</strong> (<i class="fa-solid fa-arrow-up-from-bracket"></i> kotak panah ke atas) di bagian bawah layar <strong>Safari</strong>.</span></li>
+          <li><span class="install-step-num">2</span><span>Geser menu ke bawah lalu pilih <strong>"Tambahkan ke Layar Utama"</strong> (<em>Add to Home Screen</em>).</span></li>
+          <li><span class="install-step-num">3</span><span>Tekan <strong>"Tambah"</strong> (<em>Add</em>) di pojok kanan atas. Ikon <strong>Depot Air</strong> langsung muncul di layar utama!</span></li>
+        </ol>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Mengerti',
+      cancelButtonText: 'Salin Link'
+    });
+    if (res.dismiss === Swal.DismissReason.cancel) {
+      copyAppLinkToClipboard();
+    }
+    return;
+  }
+
+  // Jalur 3: Android tanpa popup otomatis (Browser bawaan Xiaomi/Oppo/Vivo, Firefox, atau dari WhatsApp)
+  const warnHtml = isInApp
+    ? `<div class="install-hint-warn">[⚠] Terdeteksi dibuka dari dalam aplikasi (misal WhatsApp). <strong>Salin link lalu buka di Google Chrome</strong> agar bisa di-install.</div>`
+    : '';
+  const res = await Swal.fire({
+    title: 'Install di HP Android / Laptop',
+    html: `
+      ${warnHtml}
+      <ol class="install-steps-list">
+        <li><span class="install-step-num">1</span><span>Pastikan halaman ini dibuka di <strong>Google Chrome</strong>, <strong>Samsung Internet</strong>, atau <strong>Edge</strong>.</span></li>
+        <li><span class="install-step-num">2</span><span>Tekan ikon menu <strong>titik tiga (⋮)</strong> atau ikon menu garis tiga di pojok browser.</span></li>
+        <li><span class="install-step-num">3</span><span>Pilih <strong>"Install aplikasi"</strong> atau <strong>"Tambahkan ke layar utama"</strong>, lalu tekan <strong>Install</strong>.</span></li>
+      </ol>
+    `,
+    showCancelButton: true,
+    confirmButtonText: 'Mengerti',
+    cancelButtonText: 'Salin Link'
+  });
+  if (res.dismiss === Swal.DismissReason.cancel) {
+    copyAppLinkToClipboard();
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  state.deferredInstallPrompt = e;
+  updateInstallButtonsVisibility();
+});
+
+window.addEventListener('appinstalled', () => {
+  state.deferredInstallPrompt = null;
+  updateInstallButtonsVisibility();
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: 'success',
+    title: 'Aplikasi Depot Air berhasil di-install!',
+    showConfirmButton: false,
+    timer: 3000
+  });
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Abaikan jika browser membatasi SW
+    });
+  });
 }
 
 // =========================================================================
@@ -1929,6 +2074,7 @@ function initEvents() {
 
 document.addEventListener('DOMContentLoaded', () => {
   initEvents();
+  updateInstallButtonsVisibility();
   updateKasirSubtotal();
   if (loadSession()) {
     loadDashboard(true);

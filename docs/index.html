@@ -4,12 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <meta name="theme-color" content="#005AB5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Depot Air" />
   <meta name="description" content="Sistem Pembukuan & Audit Meteran Depot Air Minum — Cabang Bacan, Kaliawi, Gedong Air" />
   <title>Sistem Pembukuan &amp; Audit Depot Air</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -58,6 +63,12 @@
         </button>
       </form>
 
+      <div class="install-login-wrap">
+        <button id="btn-install-login" type="button" class="btn btn-outline btn-block" data-install-app>
+          <i class="fa-solid fa-mobile-screen-button"></i> INSTALL APLIKASI KE HP
+        </button>
+      </div>
+
       <div class="login-footer">
         <span><i class="fa-solid fa-shield-halved"></i> Akses terkunci sesuai akun cabang</span>
       </div>
@@ -83,6 +94,9 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button id="k-btn-install" type="button" class="btn btn-primary btn-sm" data-install-app title="Install aplikasi ke HP">
+          <i class="fa-solid fa-download"></i><span class="hide-xs"> Install App</span>
+        </button>
         <button id="k-btn-refresh" type="button" class="btn btn-outline btn-sm" title="Muat ulang data">
           <i class="fa-solid fa-rotate-right"></i><span class="hide-xs"> Refresh</span>
         </button>
@@ -407,6 +421,9 @@
         </div>
       </div>
       <div class="topbar-actions">
+        <button id="b-btn-install" type="button" class="btn btn-primary" data-install-app>
+          <i class="fa-solid fa-download"></i><span> Install App</span>
+        </button>
         <a id="b-link-sheet-top" href="#" target="_blank" rel="noopener" class="btn btn-outline">
           <i class="fa-solid fa-table"></i><span> Buka Google Sheet</span>
         </a>
