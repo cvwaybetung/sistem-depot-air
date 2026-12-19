@@ -594,12 +594,40 @@ function handleGetDashboard_(user, payload) {
       };
     });
 
-    const omsetBranch = allOmset.filter(function (o) {
-      return o.namaDepot === b;
-    }).reverse();
-
     const pengBranch = allPeng.filter(function (p) {
       return p.namaDepot === b;
+    }).reverse();
+
+    const pengByDate = {};
+    pengBranch.forEach(function (p) {
+      pengByDate[p.tanggal] = (pengByDate[p.tanggal] || 0) + p.nominal;
+    });
+    const pengeluaranSesi = pengByDate[sesi.tanggalSesi] || 0;
+
+    const omsetBranch = allOmset.filter(function (o) {
+      return o.namaDepot === b;
+    }).map(function (o) {
+      const pengHari = pengByDate[o.tanggal] || 0;
+      return {
+        tanggal: o.tanggal,
+        namaDepot: o.namaDepot,
+        meteranAwal: o.meteranAwal,
+        meteranAkhir: o.meteranAkhir,
+        literKeluar: o.literKeluar,
+        qtyInput: o.qtyInput,
+        qtyMeteran: o.qtyMeteran,
+        selisih: o.selisih,
+        status: o.status,
+        alasan: o.alasan,
+        hargaBos: o.hargaBos,
+        jumlah: o.jumlah,
+        uangMakan: o.uangMakan,
+        total: o.total,
+        pengeluaranHariIniTotal: pengHari,
+        setoranFisik: o.total - pengHari,
+        idFotoAwal: o.idFotoAwal,
+        idFotoAkhir: o.idFotoAkhir
+      };
     }).reverse();
 
     const stokBranch = allStok.filter(function (s) {
@@ -609,6 +637,7 @@ function handleGetDashboard_(user, payload) {
     const torenBranch = torenAll.find(function (t) { return t.namaDepot === b; }) || torenAll[0];
 
     const estimasiSetoranByInput = (qtyInputSesi * cfg.tarifBos) - cfg.uangMakan;
+    const estimasiSetoranFisik = estimasiSetoranByInput - pengeluaranSesi;
 
     return {
       ok: true,
@@ -625,7 +654,9 @@ function handleGetDashboard_(user, payload) {
         tarifBos: cfg.tarifBos,
         pembagiLiter: cfg.pembagiLiter,
         uangMakan: cfg.uangMakan,
-        estimasiSetoranByInput: estimasiSetoranByInput
+        pengeluaranSesi: pengeluaranSesi,
+        estimasiSetoranByInput: estimasiSetoranByInput,
+        estimasiSetoranFisik: estimasiSetoranFisik
       },
       riwayatOmset: omsetBranch,
       pengeluaran: pengBranch,
@@ -657,10 +688,18 @@ function handleGetDashboard_(user, payload) {
     }
   });
 
+  // Hitung pengeluaran per (cabang|tanggal) untuk menampilkan Uang Fisik Disetor
+  const pengByBranchDate = {};
+  allPeng.forEach(function (p) {
+    const key = p.namaDepot + '|' + p.tanggal;
+    pengByBranchDate[key] = (pengByBranchDate[key] || 0) + p.nominal;
+  });
+
   const filteredOmset = allOmset.filter(function (o) {
     return matchFilter(o.tanggal, o.namaDepot);
   }).map(function (o) {
     const key = o.namaDepot + '|' + o.tanggal;
+    const pengHari = pengByBranchDate[key] || 0;
     return {
       tanggal: o.tanggal,
       namaDepot: o.namaDepot,
@@ -676,6 +715,8 @@ function handleGetDashboard_(user, payload) {
       jumlah: o.jumlah,
       uangMakan: o.uangMakan,
       total: o.total,
+      pengeluaranHariIniTotal: pengHari,
+      setoranFisik: o.total - pengHari,
       uangKotor: uangKotorByBranchDate[key] || 0,
       idFotoAwal: o.idFotoAwal,
       idFotoAkhir: o.idFotoAkhir
@@ -1165,9 +1206,13 @@ function handleTutupBuku_(user, payload) {
   ]]);
   shSesi.getRange(sesiRow, 3).setNumberFormat('#,##0');
 
-  // Ambil daftar pengeluaran tanggal sesi tersebut untuk PDF
+  // Ambil daftar pengeluaran tanggal sesi tersebut untuk PDF & uang fisik disetor
   const pengeluaranHariIni = readAllPengeluaran_().filter(function (p) {
     return p.namaDepot === cabang && p.tanggal === tanggalSesi;
+  });
+  let pengeluaranHariIniTotal = 0;
+  pengeluaranHariIni.forEach(function (p) {
+    pengeluaranHariIniTotal += p.nominal;
   });
 
   return {
@@ -1190,6 +1235,8 @@ function handleTutupBuku_(user, payload) {
       jumlah: jumlah,
       uangMakan: uangMakan,
       total: total,
+      pengeluaranHariIniTotal: pengeluaranHariIniTotal,
+      setoranFisik: total - pengeluaranHariIniTotal,
       uangKotor: uangKotor,
       idFotoAwal: idFotoAwal,
       idFotoAkhir: idFotoAkhir,

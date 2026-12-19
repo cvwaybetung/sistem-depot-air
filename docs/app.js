@@ -463,15 +463,26 @@ function buildRekapPdfDoc(rekap) {
   drawRow('Rumus Kotor Setoran', `${formatNumber(rekap.qtyMeteran)} galon x ${formatRupiah(rekap.hargaBos)}`);
   drawRow('Jumlah Setoran Kotor', formatRupiah(rekap.jumlah), true);
   drawRow('Potongan Uang Makan', `- ${formatRupiah(rekap.uangMakan)}`);
+  drawRow('Setoran Sebelum Pengeluaran', formatRupiah(rekap.total), true);
+
+  const pengListForCalc = Array.isArray(rekap.pengeluaranHariIni) ? rekap.pengeluaranHariIni : [];
+  const pengTotalPdf = rekap.pengeluaranHariIniTotal !== undefined
+    ? Number(rekap.pengeluaranHariIniTotal)
+    : pengListForCalc.reduce((acc, p) => acc + (Number(p.nominal) || 0), 0);
+  const setoranFisikPdf = rekap.setoranFisik !== undefined
+    ? Number(rekap.setoranFisik)
+    : (Number(rekap.total) - pengTotalPdf);
+
+  drawRow('Pengeluaran Cabang Hari Ini', `- ${formatRupiah(pengTotalPdf)}`);
 
   doc.setFillColor(232, 241, 250);
   doc.setDrawColor(0, 90, 181);
   doc.rect(margin, y - 1, contentW, 13, 'FD');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
+  doc.setFontSize(12.5);
   doc.setTextColor(0, 90, 181);
-  doc.text('TOTAL SETORAN BOS', margin + 4, y + 7.5);
-  doc.text(formatRupiah(rekap.total), margin + contentW - 4, y + 7.5, { align: 'right' });
+  doc.text('UANG FISIK DISETOR KE BOS', margin + 4, y + 7.5);
+  doc.text(formatRupiah(setoranFisikPdf), margin + contentW - 4, y + 7.5, { align: 'right' });
   y += 20;
 
   // Blok 3: Pengeluaran Hari Itu
@@ -525,22 +536,39 @@ function buildRekapPdfDoc(rekap) {
   return doc;
 }
 
+function getRekapPengAndFisik_(rekap) {
+  const pengList = Array.isArray(rekap.pengeluaranHariIni) ? rekap.pengeluaranHariIni : [];
+  const pengTotal = rekap.pengeluaranHariIniTotal !== undefined
+    ? Number(rekap.pengeluaranHariIniTotal)
+    : pengList.reduce((acc, p) => acc + (Number(p.nominal) || 0), 0);
+  const setoranFisik = rekap.setoranFisik !== undefined
+    ? Number(rekap.setoranFisik)
+    : (Number(rekap.total) - pengTotal);
+  return { pengTotal, setoranFisik };
+}
+
 function buildWaSummaryText(rekap) {
-  return [
+  const { pengTotal, setoranFisik } = getRekapPengAndFisik_(rekap);
+  const lines = [
     `*REKAP TUTUP BUKU DEPOT AIR*`,
     `Cabang: *${rekap.namaDepot}*`,
     `Tanggal: ${rekap.tanggal}`,
     `Meteran: ${formatMeteran(rekap.meteranAwal)} -> ${formatMeteran(rekap.meteranAkhir)} L (Keluar ${formatNumber(rekap.literKeluar)} L)`,
     `QTY Input: ${rekap.qtyInput} | QTY Meteran: *${rekap.qtyMeteran}*`,
     `Status: *${rekap.status}*${rekap.alasan ? ` (${rekap.alasan})` : ''}`,
-    `Setoran: ${rekap.qtyMeteran} x ${formatRupiah(rekap.hargaBos)} - ${formatRupiah(rekap.uangMakan)}`,
-    `*TOTAL SETORAN BOS: ${formatRupiah(rekap.total)}*`
-  ].join('\n');
+    `Setoran Sebelum Pengeluaran: ${formatRupiah(rekap.total)} (${rekap.qtyMeteran} x ${formatRupiah(rekap.hargaBos)} - ${formatRupiah(rekap.uangMakan)})`
+  ];
+  if (pengTotal > 0) {
+    lines.push(`Pengeluaran Cabang Hari Ini: - ${formatRupiah(pengTotal)}`);
+  }
+  lines.push(`*UANG FISIK DISETOR KE BOS: ${formatRupiah(setoranFisik)}*`);
+  return lines.join('\n');
 }
 
 function openRekapPdfModal(rekap, isFromClose = false) {
   state.currentRekapPdf = rekap;
   const isSinkron = Number(rekap.selisih) === 0;
+  const { pengTotal, setoranFisik } = getRekapPengAndFisik_(rekap);
   $('modal-rekap-title').innerHTML = isFromClose
     ? `<i class="fa-solid fa-circle-check"></i> Tutup Buku Berhasil!`
     : `<i class="fa-solid fa-file-pdf"></i> Rekap PDF Tutup Buku`;
@@ -551,8 +579,10 @@ function openRekapPdfModal(rekap, isFromClose = false) {
     <div class="rekap-summary-row"><span>Liter Keluar / Pembagi</span><strong>${formatNumber(rekap.literKeluar)} L / ${rekap.pembagiLiter}</strong></div>
     <div class="rekap-summary-row"><span>QTY Input / QTY Meteran</span><strong>${rekap.qtyInput} / ${rekap.qtyMeteran} galon</strong></div>
     <div class="rekap-summary-row"><span>Status</span><strong class="${isSinkron ? 'text-blue' : 'text-orange'}">${isSinkron ? '[✓] SINKRON' : '[⚠] ' + escapeHtml(rekap.status)}</strong></div>
+    <div class="rekap-summary-row"><span>Setoran Sebelum Pengeluaran</span><strong>${formatRupiah(rekap.total)}</strong></div>
+    <div class="rekap-summary-row"><span>Pengeluaran Cabang Hari Ini</span><strong class="text-orange">- ${formatRupiah(pengTotal)}</strong></div>
     <div class="rekap-summary-row" style="border-top:2px solid var(--blue);padding-top:8px;margin-top:4px;font-size:1.1rem;">
-      <span>TOTAL SETORAN BOS</span><strong class="text-blue">${formatRupiah(rekap.total)}</strong>
+      <span>UANG FISIK DISETOR KE BOS</span><strong class="text-blue">${formatRupiah(setoranFisik)}</strong>
     </div>
   `;
 
@@ -695,9 +725,15 @@ function renderKaryawanDashboard(data) {
   $('k-btn-lihat-foto-buka').classList.toggle('hidden', !sudahBuka);
 
   // Ringkasan Sesi Berjalan (tanpa uang kotor untuk karyawan)
+  const pengSesi = Number(ringkasanSesi.pengeluaranSesi) || 0;
+  const estFisik = ringkasanSesi.estimasiSetoranFisik !== undefined
+    ? ringkasanSesi.estimasiSetoranFisik
+    : (ringkasanSesi.estimasiSetoranByInput - pengSesi);
   $('k-sum-qty').textContent = `${formatNumber(ringkasanSesi.qtyInput)} gln`;
-  $('k-sum-setoran').textContent = formatRupiah(ringkasanSesi.estimasiSetoranByInput);
-  $('k-sum-setoran-note').textContent = `Tarif ${formatRupiah(setting.tarifBos)} - Makan ${formatRupiah(setting.uangMakan)}`;
+  $('k-sum-setoran').textContent = formatRupiah(estFisik);
+  $('k-sum-setoran-note').textContent = pengSesi > 0
+    ? `Tarif ${formatRupiah(setting.tarifBos)} - Makan ${formatRupiah(setting.uangMakan)} - Pengeluaran ${formatRupiah(pengSesi)}`
+    : `Tarif ${formatRupiah(setting.tarifBos)} - Makan ${formatRupiah(setting.uangMakan)}`;
 
   // Daftar Transaksi Sesi (tanpa nominal uang kotor)
   $('k-trx-count').textContent = `${transaksiSesi.length} trx`;
@@ -1173,6 +1209,9 @@ function renderAuditCardHtml(o, idx, prefix) {
   const badgeCls = isSinkron ? 'badge-blue' : 'badge-orange';
   const selisihHighlight = isSinkron ? '' : 'metric-highlight-orange';
 
+  const pengTotal = Number(o.pengeluaranHariIniTotal) || 0;
+  const setoranFisik = o.setoranFisik !== undefined ? Number(o.setoranFisik) : (o.total - pengTotal);
+
   return `
     <article class="${cardCls}">
       <div class="audit-card-head">
@@ -1197,13 +1236,13 @@ function renderAuditCardHtml(o, idx, prefix) {
           <strong class="${isSinkron ? 'text-blue' : 'text-orange'}">${o.selisih > 0 ? '+' : ''}${o.selisih} gln</strong>
         </div>
         <div class="metric-box metric-highlight">
-          <span>TOTAL SETORAN</span>
-          <strong class="text-blue">${formatRupiah(o.total)}</strong>
+          <span>UANG FISIK DISETOR</span>
+          <strong class="text-blue">${formatRupiah(setoranFisik)}</strong>
         </div>
       </div>
 
       <div class="list-item-sub" style="margin-bottom:10px;">
-        Rincian Setoran: ${formatNumber(o.qtyMeteran)} &times; ${formatRupiah(o.hargaBos)} (${formatRupiah(o.jumlah)}) &minus; Uang Makan ${formatRupiah(o.uangMakan)} = <strong>${formatRupiah(o.total)}</strong>
+        Rincian: ${formatNumber(o.qtyMeteran)} &times; ${formatRupiah(o.hargaBos)} (${formatRupiah(o.jumlah)}) &minus; Makan ${formatRupiah(o.uangMakan)} = Setoran <strong>${formatRupiah(o.total)}</strong>${pengTotal > 0 ? ` &minus; Pengeluaran Cabang <strong class="text-orange">${formatRupiah(pengTotal)}</strong> = <strong>Disetor ${formatRupiah(setoranFisik)}</strong>` : ''}
         ${prefix === 'b' ? `<br/><strong>Uang Kotor Kasir (Khusus Bos):</strong> <span class="text-blue">${formatRupiah(o.uangKotor || 0)}</span>` : ''}
       </div>
 
@@ -1250,12 +1289,15 @@ function attachAuditCardHandlers(container, omsetList, pengAll, settingOrList, d
         : settingOrList;
       cfg = cfg || { pembagiLiter: 20, noWaBos: '628000000000' };
       const pengHariIni = (pengAll || []).filter((p) => p.namaDepot === o.namaDepot && p.tanggal === o.tanggal);
+      const pengTotal = pengHariIni.reduce((acc, p) => acc + (Number(p.nominal) || 0), 0);
       const rekap = {
         ...o,
         pj: defaultPj || '-',
         pembagiLiter: o.qtyMeteran > 0 ? Math.round(o.literKeluar / o.qtyMeteran) : (cfg.pembagiLiter || 20),
         noWaBos: cfg.noWaBos || '628000000000',
-        pengeluaranHariIni: pengHariIni
+        pengeluaranHariIni: pengHariIni,
+        pengeluaranHariIniTotal: pengTotal,
+        setoranFisik: Number(o.total) - pengTotal
       };
       openRekapPdfModal(rekap, false);
     });
@@ -1280,6 +1322,7 @@ function updateTutupBukuCalc() {
   const pembagiLiter = Number(data.setting.pembagiLiter) || 20;
   const tarifBos = Number(data.setting.tarifBos) || 3000;
   const uangMakan = Number(data.setting.uangMakan) || 0;
+  const pengeluaranSesi = Number(data.ringkasanSesi.pengeluaranSesi) || 0;
   const qtyInput = Number(data.ringkasanSesi.qtyInput) || 0;
 
   const rawAkhir = $('k-tutup-akhir').value.trim();
@@ -1288,6 +1331,7 @@ function updateTutupBukuCalc() {
   $('k-calc-pembagi').textContent = `${pembagiLiter} L/gln`;
   $('k-calc-qty-input').textContent = `${qtyInput} galon`;
   $('k-calc-makan').textContent = `- ${formatRupiah(uangMakan)}`;
+  $('k-calc-pengeluaran-sesi').textContent = `- ${formatRupiah(pengeluaranSesi)}`;
 
   if (!rawAkhir || isNaN(meteranAkhir)) {
     $('k-calc-box').className = 'calc-card status-sinkron';
@@ -1298,7 +1342,8 @@ function updateTutupBukuCalc() {
     $('k-calc-selisih').textContent = '0 galon';
     $('k-calc-formula-label').textContent = `0 galon × ${formatRupiah(tarifBos)}`;
     $('k-calc-jumlah').textContent = 'Rp0';
-    $('k-calc-total').textContent = formatRupiah(-uangMakan);
+    $('k-calc-setoran-sebelum').textContent = formatRupiah(-uangMakan);
+    $('k-calc-total').textContent = formatRupiah(-uangMakan - pengeluaranSesi);
     $('k-calc-warning').classList.add('hidden');
     $('k-alasan-group').classList.add('hidden');
     return;
@@ -1322,13 +1367,15 @@ function updateTutupBukuCalc() {
   const selisih = qtyInput - qtyMeteran;
   const jumlah = qtyMeteran * tarifBos;
   const total = jumlah - uangMakan;
+  const setoranFisik = total - pengeluaranSesi;
 
   $('k-calc-liter').textContent = `${formatNumber(literKeluar)} L`;
   $('k-calc-qty-meteran').textContent = `${formatNumber(qtyMeteran)} galon`;
   $('k-calc-selisih').textContent = `${selisih > 0 ? '+' : ''}${selisih} galon`;
   $('k-calc-formula-label').textContent = `${formatNumber(qtyMeteran)} galon × ${formatRupiah(tarifBos)}`;
   $('k-calc-jumlah').textContent = formatRupiah(jumlah);
-  $('k-calc-total').textContent = formatRupiah(total);
+  $('k-calc-setoran-sebelum').textContent = formatRupiah(total);
+  $('k-calc-total').textContent = formatRupiah(setoranFisik);
 
   if (selisih === 0) {
     $('k-calc-box').className = 'calc-card status-sinkron';
