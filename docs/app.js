@@ -55,6 +55,15 @@ function formatDecimal(num) {
   return n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 }
 
+function formatMeteran(num) {
+  return Math.round(Number(num) || 0).toLocaleString('id-ID');
+}
+
+function parseMeteranInt(val) {
+  const n = parseMeteran(val);
+  return isNaN(n) ? NaN : Math.round(n);
+}
+
 function parseMeteran(val) {
   if (typeof val === 'number') return val;
   if (val === null || val === undefined) return NaN;
@@ -315,8 +324,8 @@ function buildDriveImgHtml(fileId, caption) {
 function showPhotoModal({ title, sub, meteranAwal, meteranAkhir, idFotoAwal, idFotoAkhir }) {
   $('modal-foto-title').innerHTML = `<i class="fa-solid fa-camera"></i> ${escapeHtml(title)}`;
   $('modal-foto-sub').textContent = sub || 'Klik foto untuk memperbesar ukuran penuh.';
-  $('foto-awal-meteran').textContent = meteranAwal !== undefined ? `${formatDecimal(meteranAwal)} m³` : '-';
-  $('foto-akhir-meteran').textContent = meteranAkhir !== undefined ? `${formatDecimal(meteranAkhir)} m³` : '-';
+  $('foto-awal-meteran').textContent = meteranAwal !== undefined ? `${formatMeteran(meteranAwal)} L` : '-';
+  $('foto-akhir-meteran').textContent = meteranAkhir !== undefined ? `${formatMeteran(meteranAkhir)} L` : '-';
 
   $('foto-awal-content').innerHTML = buildDriveImgHtml(idFotoAwal, `${title} — Foto Awal`);
   $('foto-akhir-content').innerHTML = buildDriveImgHtml(idFotoAkhir, `${title} — Foto Akhir`);
@@ -402,8 +411,8 @@ function buildRekapPdfDoc(rekap) {
     y += 7;
   };
 
-  drawRow('Meteran Awal (m3)', `${formatDecimal(rekap.meteranAwal)} m3`);
-  drawRow('Meteran Akhir (m3)', `${formatDecimal(rekap.meteranAkhir)} m3`);
+  drawRow('Meteran Awal (Liter)', `${formatMeteran(rekap.meteranAwal)} L`);
+  drawRow('Meteran Akhir (Liter)', `${formatMeteran(rekap.meteranAkhir)} L`);
   drawRow('Total Liter Keluar', `${formatNumber(rekap.literKeluar)} Liter`, true);
   drawRow('Pembagi Liter per Galon', `${formatNumber(rekap.pembagiLiter)} Liter/galon`);
   drawRow('QTY Input Kasir', `${formatNumber(rekap.qtyInput)} galon`);
@@ -519,7 +528,7 @@ function buildWaSummaryText(rekap) {
     `*REKAP TUTUP BUKU DEPOT AIR*`,
     `Cabang: *${rekap.namaDepot}*`,
     `Tanggal: ${rekap.tanggal}`,
-    `Meteran: ${formatDecimal(rekap.meteranAwal)} -> ${formatDecimal(rekap.meteranAkhir)} m³ (${formatNumber(rekap.literKeluar)} L)`,
+    `Meteran: ${formatMeteran(rekap.meteranAwal)} -> ${formatMeteran(rekap.meteranAkhir)} L (Keluar ${formatNumber(rekap.literKeluar)} L)`,
     `QTY Input: ${rekap.qtyInput} | QTY Meteran: *${rekap.qtyMeteran}*`,
     `Status: *${rekap.status}*${rekap.alasan ? ` (${rekap.alasan})` : ''}`,
     `Setoran: ${rekap.qtyMeteran} x ${formatRupiah(rekap.hargaBos)} - ${formatRupiah(rekap.uangMakan)}`,
@@ -536,7 +545,7 @@ function openRekapPdfModal(rekap, isFromClose = false) {
 
   $('rekap-summary-box').innerHTML = `
     <div class="rekap-summary-row"><span>Cabang / Tanggal</span><strong>${escapeHtml(rekap.namaDepot)} &bull; ${escapeHtml(rekap.tanggal)}</strong></div>
-    <div class="rekap-summary-row"><span>Meteran</span><strong>${formatDecimal(rekap.meteranAwal)} &rarr; ${formatDecimal(rekap.meteranAkhir)} m³</strong></div>
+    <div class="rekap-summary-row"><span>Meteran</span><strong>${formatMeteran(rekap.meteranAwal)} &rarr; ${formatMeteran(rekap.meteranAkhir)} L</strong></div>
     <div class="rekap-summary-row"><span>Liter Keluar / Pembagi</span><strong>${formatNumber(rekap.literKeluar)} L / ${rekap.pembagiLiter}</strong></div>
     <div class="rekap-summary-row"><span>QTY Input / QTY Meteran</span><strong>${rekap.qtyInput} / ${rekap.qtyMeteran} galon</strong></div>
     <div class="rekap-summary-row"><span>Status</span><strong class="${isSinkron ? 'text-blue' : 'text-orange'}">${isSinkron ? '[✓] SINKRON' : '[⚠] ' + escapeHtml(rekap.status)}</strong></div>
@@ -675,8 +684,8 @@ function renderKaryawanDashboard(data) {
     ? `Foto Meteran Pagi Tersimpan`
     : 'Ambil Foto Meteran Awal';
   $('k-buka-desc').innerHTML = sudahBuka
-    ? `Waktu buka: <strong>${escapeHtml(sesiAktif.waktuBuka)}</strong> &bull; Meteran awal terkunci: <strong>${formatDecimal(sesiAktif.meteranAwal)} m³</strong>.`
-    : `Meteran awal sesi terkunci: <strong>${formatDecimal(sesiAktif.meteranAwal)} m³</strong>. Wajib foto langsung dari kamera.`;
+    ? `Waktu buka: <strong>${escapeHtml(sesiAktif.waktuBuka)}</strong> &bull; Meteran awal terkunci: <strong>${formatMeteran(sesiAktif.meteranAwal)} L</strong>.`
+    : `Meteran awal sesi terkunci: <strong>${formatMeteran(sesiAktif.meteranAwal)} L</strong>. Wajib foto langsung dari kamera.`;
   $('k-btn-foto-buka').innerHTML = sudahBuka
     ? '<i class="fa-solid fa-camera"></i> GANTI FOTO BUKA TOKO'
     : '<i class="fa-solid fa-camera"></i> FOTO METERAN BUKA TOKO';
@@ -715,7 +724,7 @@ function renderKaryawanDashboard(data) {
   }
 
   // Form Tutup Buku Meteran Awal Terkunci + Live Calc
-  $('k-tutup-awal').value = formatDecimal(sesiAktif.meteranAwal);
+  $('k-tutup-awal').value = formatMeteran(sesiAktif.meteranAwal);
   updateTutupBukuCalc();
 
   // Riwayat Tutup Buku Cabang
@@ -792,7 +801,7 @@ function renderBosDashboard(data) {
           <span>Masuk ${formatNumber(t.totalMasukLiter)} L &bull; Keluar ${formatNumber(t.totalKeluarLiter)} L</span>
         </div>
         <div class="sesi-mini-info">
-          <div><strong>Sesi Aktif:</strong> ${escapeHtml(sesi.tanggalSesi || '-')} | <strong>Meteran Awal:</strong> ${formatDecimal(sesi.meteranAwal || 0)} m³</div>
+          <div><strong>Sesi Aktif:</strong> ${escapeHtml(sesi.tanggalSesi || '-')} | <strong>Meteran Awal:</strong> ${formatMeteran(sesi.meteranAwal || 0)} L</div>
           <div><strong>Kasir Berjalan:</strong> ${formatNumber(sesi.qtyInput || 0)} galon (${formatRupiah(sesi.uangKotor || 0)})</div>
           <div><strong>Buka Toko:</strong> ${sudahBuka ? `[✓] ${escapeHtml(sesi.waktuBuka)}` : '[⚠] Belum foto pagi'}</div>
           ${sudahBuka ? `
@@ -879,7 +888,7 @@ function renderBosDashboard(data) {
       <div><span>Uang Makan</span><strong>${formatRupiah(cfg.uangMakan)}</strong></div>
       <div><span>Kapasitas Toren</span><strong>${formatNumber(cfg.kapasitasTorenL)} L</strong></div>
       <div><span>Stok Awal Toren</span><strong>${formatNumber(cfg.stokAwalTorenL)} L</strong></div>
-      <div><span>Meteran Mulai</span><strong>${formatDecimal(cfg.meteranAwalMulai)} m³</strong></div>
+      <div><span>Meteran Mulai</span><strong>${formatMeteran(cfg.meteranAwalMulai)} L</strong></div>
     </div>
   `).join('');
 }
@@ -899,7 +908,7 @@ function renderAuditCardHtml(o, idx, prefix) {
       <div class="audit-card-head">
         <div>
           <div class="audit-title">Depot ${escapeHtml(o.namaDepot)} &bull; ${escapeHtml(o.tanggal)}</div>
-          <div class="list-item-sub">Meteran: ${formatDecimal(o.meteranAwal)} &rarr; ${formatDecimal(o.meteranAkhir)} m³ (${formatNumber(o.literKeluar)} L)</div>
+          <div class="list-item-sub">Meteran: ${formatMeteran(o.meteranAwal)} &rarr; ${formatMeteran(o.meteranAkhir)} L (Keluar ${formatNumber(o.literKeluar)} L)</div>
         </div>
         <span class="badge ${badgeCls}">${badgeText}</span>
       </div>
@@ -996,14 +1005,14 @@ function updateTutupBukuCalc() {
   const data = state.dashboard;
   if (!data || data.role !== 'KARYAWAN') return;
 
-  const meteranAwal = Number(data.sesiAktif.meteranAwal) || 0;
+  const meteranAwal = Math.round(Number(data.sesiAktif.meteranAwal) || 0);
   const pembagiLiter = Number(data.setting.pembagiLiter) || 20;
   const tarifBos = Number(data.setting.tarifBos) || 3000;
   const uangMakan = Number(data.setting.uangMakan) || 0;
   const qtyInput = Number(data.ringkasanSesi.qtyInput) || 0;
 
   const rawAkhir = $('k-tutup-akhir').value.trim();
-  const meteranAkhir = parseMeteran(rawAkhir);
+  const meteranAkhir = parseMeteranInt(rawAkhir);
 
   $('k-calc-pembagi').textContent = `${pembagiLiter} L/gln`;
   $('k-calc-qty-input').textContent = `${qtyInput} galon`;
@@ -1032,12 +1041,12 @@ function updateTutupBukuCalc() {
     $('k-calc-qty-meteran').textContent = '-';
     $('k-calc-selisih').textContent = '-';
     $('k-calc-warning').classList.remove('hidden');
-    $('k-calc-warning-text').textContent = `Meteran Akhir (${formatDecimal(meteranAkhir)}) tidak boleh lebih kecil dari Meteran Awal (${formatDecimal(meteranAwal)}).`;
+    $('k-calc-warning-text').textContent = `Meteran Akhir (${formatMeteran(meteranAkhir)} L) tidak boleh lebih kecil dari Meteran Awal (${formatMeteran(meteranAwal)} L).`;
     $('k-alasan-group').classList.add('hidden');
     return;
   }
 
-  const literKeluar = Math.round((meteranAkhir - meteranAwal) * 1000);
+  const literKeluar = Math.round(meteranAkhir - meteranAwal);
   const qtyMeteran = Math.round(literKeluar / pembagiLiter);
   const selisih = qtyInput - qtyMeteran;
   const jumlah = qtyMeteran * tarifBos;
@@ -1242,19 +1251,19 @@ async function handleSimpanTutupBuku(e) {
   e.preventDefault();
   if (!state.dashboard) return;
 
-  const meteranAwal = Number(state.dashboard.sesiAktif.meteranAwal) || 0;
+  const meteranAwal = Math.round(Number(state.dashboard.sesiAktif.meteranAwal) || 0);
   const meteranAkhirRaw = $('k-tutup-akhir').value.trim();
-  const meteranAkhir = parseMeteran(meteranAkhirRaw);
+  const meteranAkhir = parseMeteranInt(meteranAkhirRaw);
 
   if (!meteranAkhirRaw || isNaN(meteranAkhir)) {
-    Swal.fire({ icon: 'warning', title: 'Meteran Akhir Kosong', text: 'Isi angka meteran akhir (m³) terlebih dahulu.' });
+    Swal.fire({ icon: 'warning', title: 'Meteran Akhir Kosong', text: 'Isi angka meteran akhir (Liter) terlebih dahulu.' });
     return;
   }
   if (meteranAkhir < meteranAwal) {
     Swal.fire({
       icon: 'error',
       title: 'Angka Meteran Ditolak',
-      text: `Meteran Akhir (${formatDecimal(meteranAkhir)} m³) tidak boleh lebih kecil dari Meteran Awal (${formatDecimal(meteranAwal)} m³).`
+      text: `Meteran Akhir (${formatMeteran(meteranAkhir)} L) tidak boleh lebih kecil dari Meteran Awal (${formatMeteran(meteranAwal)} L).`
     });
     return;
   }
@@ -1271,7 +1280,7 @@ async function handleSimpanTutupBuku(e) {
   const conf = await Swal.fire({
     icon: 'question',
     title: 'Konfirmasi Tutup Buku?',
-    html: `Meteran: <strong>${formatDecimal(meteranAwal)} &rarr; ${formatDecimal(meteranAkhir)} m³</strong><br/>Setelah disimpan, sesi aktif otomatis pindah ke hari besok.`,
+    html: `Meteran: <strong>${formatMeteran(meteranAwal)} &rarr; ${formatMeteran(meteranAkhir)} L</strong><br/>Setelah disimpan, sesi aktif otomatis pindah ke hari besok.`,
     showCancelButton: true,
     confirmButtonText: 'Ya, Tutup Buku',
     cancelButtonText: 'Cek Lagi'

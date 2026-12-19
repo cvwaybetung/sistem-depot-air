@@ -77,7 +77,7 @@ function setupAwalOtomatis() {
     shOmset.getRange('E5').setFormula('=B4-B7').setFontWeight('bold').setFontSize(13).setFontColor('#005AB5').setBackground('#E8F1FA').setNumberFormat('Rp#,##0');
   }
   const omsetHeaders = [
-    'TANGGAL', 'NAMA DEPOT', 'METERAN AWAL (m3)', 'METERAN AKHIR (m3)',
+    'TANGGAL', 'NAMA DEPOT', 'METERAN AWAL (L)', 'METERAN AKHIR (L)',
     'LITER KELUAR', 'QTY INPUT', 'QTY METERAN', 'SELISIH',
     'STATUS', 'ALASAN', 'HARGA BOS', 'JUMLAH',
     'UANG MAKAN', 'TOTAL', 'ID FOTO AWAL', 'ID FOTO AKHIR'
@@ -92,7 +92,7 @@ function setupAwalOtomatis() {
       .setWrap(true);
     shOmset.setRowHeight(OMSET_HEADER_ROW, 36);
     shOmset.setFrozenRows(0);
-    shOmset.getRange('C16:D1000').setNumberFormat('0.00');
+    shOmset.getRange('C16:D1000').setNumberFormat('#,##0');
     shOmset.getRange('K16:N1000').setNumberFormat('Rp#,##0');
     shOmset.setColumnWidth(1, 110);
     shOmset.setColumnWidth(2, 120);
@@ -178,7 +178,7 @@ function setupAwalOtomatis() {
       return [b, "'" + today, 0, 'BELUM', '', '', "'" + nowStr];
     });
     shSesi.getRange(2, 1, sesiRows.length, sesiHeaders.length).setValues(sesiRows);
-    shSesi.getRange('C2:C10').setNumberFormat('0.00');
+    shSesi.getRange('C2:C10').setNumberFormat('#,##0');
     shSesi.setFrozenRows(1);
     shSesi.autoResizeColumns(1, sesiHeaders.length);
   }
@@ -206,7 +206,7 @@ function setupAwalOtomatis() {
     shSet.getRange('B2:B4').setNumberFormat('Rp#,##0');
     shSet.getRange('D2:D4').setNumberFormat('Rp#,##0');
     shSet.getRange('E2:F4').setNumberFormat('#,##0');
-    shSet.getRange('G2:G4').setNumberFormat('0.00');
+    shSet.getRange('G2:G4').setNumberFormat('#,##0');
     shSet.getRange('H2:H4').setNumberFormat('@');
   }
 
@@ -483,6 +483,7 @@ function handleLogin_(payload) {
 
 function handleGetDashboard_(user, payload) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  migrateMeteranHeadersToLiter_(ss);
   const settingsMap = readBranchSettingsMap_();
   const sesiMap = readSesiAktifMap_();
   const allOmset = readAllOmset_();
@@ -824,7 +825,7 @@ function handleBukaToko_(user, payload) {
   const omsetCount = countOmsetForBranch_(cabang);
   const sesiRow = findOrCreateSesiRow_(shSesi, cabang);
   const rawSesi = rowToSesiObj_(shSesi.getRange(sesiRow, 1, 1, 7).getValues()[0]);
-  const effectiveMeteranAwal = computeEffectiveMeteranAwal_(rawSesi, cfg, omsetCount);
+  const effectiveMeteranAwal = Math.round(computeEffectiveMeteranAwal_(rawSesi, cfg, omsetCount));
 
   const fileName = 'BUKA_' + cabang.replace(/\s+/g, '_') + '_' + rawSesi.tanggalSesi + '_' + Utilities.formatDate(new Date(), TIMEZONE, 'HHmmss') + '.jpg';
   const fileId = savePhotoToDrive_(cabang, fileName, payload.fotoBase64, payload.mimeType || 'image/jpeg');
@@ -838,7 +839,7 @@ function handleBukaToko_(user, payload) {
     fileId,
     "'" + nowStr
   ]]);
-  shSesi.getRange(sesiRow, 3).setNumberFormat('0.00');
+  shSesi.getRange(sesiRow, 3).setNumberFormat('#,##0');
 
   return {
     ok: true,
@@ -862,10 +863,11 @@ function handleTutupBuku_(user, payload) {
     return { ok: false, error: 'Cabang tidak valid.' };
   }
 
-  const meteranAkhir = parseNumberID_(payload.meteranAkhir);
-  if (isNaN(meteranAkhir) || payload.meteranAkhir === '' || payload.meteranAkhir === null || payload.meteranAkhir === undefined) {
-    return { ok: false, error: 'Angka Meteran Akhir (m³) wajib diisi.' };
+  const meteranAkhirRaw = parseNumberID_(payload.meteranAkhir);
+  if (isNaN(meteranAkhirRaw) || payload.meteranAkhir === '' || payload.meteranAkhir === null || payload.meteranAkhir === undefined) {
+    return { ok: false, error: 'Angka Meteran Akhir (Liter) wajib diisi.' };
   }
+  const meteranAkhir = Math.round(meteranAkhirRaw);
   if (!payload.fotoBase64) {
     return { ok: false, error: 'Foto meteran tutup buku wajib diambil dari kamera.' };
   }
@@ -879,17 +881,17 @@ function handleTutupBuku_(user, payload) {
 
   const sesiRow = findOrCreateSesiRow_(shSesi, cabang);
   const rawSesi = rowToSesiObj_(shSesi.getRange(sesiRow, 1, 1, 7).getValues()[0]);
-  const meteranAwal = computeEffectiveMeteranAwal_(rawSesi, cfg, omsetCount);
+  const meteranAwal = Math.round(computeEffectiveMeteranAwal_(rawSesi, cfg, omsetCount));
 
   if (meteranAkhir < meteranAwal) {
     return {
       ok: false,
-      error: 'Meteran Akhir (' + meteranAkhir + ' m³) tidak boleh lebih kecil dari Meteran Awal (' + meteranAwal + ' m³).'
+      error: 'Meteran Akhir (' + meteranAkhir + ' L) tidak boleh lebih kecil dari Meteran Awal (' + meteranAwal + ' L).'
     };
   }
 
   const tanggalSesi = rawSesi.tanggalSesi;
-  const literKeluar = Math.round((meteranAkhir - meteranAwal) * 1000);
+  const literKeluar = Math.round(meteranAkhir - meteranAwal);
   const pembagiLiter = Number(cfg.pembagiLiter) > 0 ? Number(cfg.pembagiLiter) : 20;
   const qtyMeteran = Math.round(literKeluar / pembagiLiter);
 
@@ -942,7 +944,7 @@ function handleTutupBuku_(user, payload) {
     idFotoAwal,
     idFotoAkhir
   ]]);
-  shOmset.getRange(nextRow, 3, 1, 2).setNumberFormat('0.00');
+  shOmset.getRange(nextRow, 3, 1, 2).setNumberFormat('#,##0');
   shOmset.getRange(nextRow, 11, 1, 4).setNumberFormat('Rp#,##0');
 
   // Auto-Open Sesi Besok (+1 hari dari tanggalSesi yang baru ditutup)
@@ -956,7 +958,7 @@ function handleTutupBuku_(user, payload) {
     '',
     "'" + nowStr
   ]]);
-  shSesi.getRange(sesiRow, 3).setNumberFormat('0.00');
+  shSesi.getRange(sesiRow, 3).setNumberFormat('#,##0');
 
   // Ambil daftar pengeluaran tanggal sesi tersebut untuk PDF
   const pengeluaranHariIni = readAllPengeluaran_().filter(function (p) {
@@ -1151,10 +1153,11 @@ function handleUpdateSetting_(user, payload) {
         payload.uangMakan !== undefined ? parseNumberID_(payload.uangMakan) : values[i][3],
         payload.kapasitasTorenL !== undefined ? parseNumberID_(payload.kapasitasTorenL) : values[i][4],
         payload.stokAwalTorenL !== undefined ? parseNumberID_(payload.stokAwalTorenL) : values[i][5],
-        payload.meteranAwalMulai !== undefined ? parseNumberID_(payload.meteranAwalMulai) : values[i][6],
+        payload.meteranAwalMulai !== undefined ? Math.round(parseNumberID_(payload.meteranAwalMulai)) : values[i][6],
         payload.noWaBos !== undefined ? "'" + String(payload.noWaBos).trim() : "'" + String(values[i][7])
       ];
       shSet.getRange(rowNum, 1, 1, 8).setValues([updated]);
+      shSet.getRange(rowNum, 7).setNumberFormat('#,##0');
       return { ok: true, message: 'Setting cabang ' + cabang + ' berhasil diperbarui.' };
     }
   }
@@ -1340,13 +1343,29 @@ function findOrCreateSesiRow_(shSesi, cabang) {
   return newRow;
 }
 
+function migrateMeteranHeadersToLiter_(ss) {
+  try {
+    const shOmset = ss.getSheetByName(SHEET_NAMES.OMSET);
+    if (shOmset && String(shOmset.getRange('C15').getValue()).trim() === 'METERAN AWAL (m3)') {
+      shOmset.getRange('C15:D15').setValues([['METERAN AWAL (L)', 'METERAN AKHIR (L)']]);
+      shOmset.getRange('C16:D1000').setNumberFormat('#,##0');
+      const shSesi = ss.getSheetByName(SHEET_NAMES.SESI_AKTIF);
+      if (shSesi) shSesi.getRange('C2:C10').setNumberFormat('#,##0');
+      const shSet = ss.getSheetByName(SHEET_NAMES.SETTING);
+      if (shSet) shSet.getRange('G2:G4').setNumberFormat('#,##0');
+    }
+  } catch (e) {
+    Logger.log('Peringatan migrasi header Liter: ' + e.message);
+  }
+}
+
 function computeEffectiveMeteranAwal_(sesi, cfg, omsetCount) {
   // Jika cabang belum pernah tutup buku sama sekali, gunakan METERAN_AWAL_MULAI dari tab SETTING
   if (omsetCount === 0 && cfg && cfg.meteranAwalMulai !== undefined) {
     const mulai = Number(cfg.meteranAwalMulai);
-    if (!isNaN(mulai)) return mulai;
+    if (!isNaN(mulai)) return Math.round(mulai);
   }
-  return Number(sesi.meteranAwal) || 0;
+  return Math.round(Number(sesi.meteranAwal) || 0);
 }
 
 function countOmsetForBranch_(cabang) {

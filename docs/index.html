@@ -136,7 +136,7 @@
               <span id="k-buka-badge" class="badge badge-orange">[⚠] BELUM FOTO BUKA TOKO</span>
               <h2 id="k-buka-heading">Ambil Foto Meteran Awal</h2>
             </div>
-            <p id="k-buka-desc">Meteran awal sesi terkunci: <strong id="k-buka-meteran-awal">0,00 m³</strong>. Wajib foto langsung dari kamera sebelum mulai berjualan.</p>
+            <p id="k-buka-desc">Meteran awal sesi terkunci: <strong id="k-buka-meteran-awal">0 L</strong>. Wajib foto langsung dari kamera sebelum mulai berjualan.</p>
           </div>
           <div class="banner-buka-actions">
             <input id="k-input-foto-buka" type="file" accept="image/*" capture="environment" class="sr-only" />
@@ -234,12 +234,12 @@
           <form id="k-form-tutup">
             <div class="form-row-2">
               <div class="form-group">
-                <label for="k-tutup-awal">Meteran Awal (m³) — Terkunci</label>
-                <input id="k-tutup-awal" type="text" readonly class="input-locked" value="0,00" />
+                <label for="k-tutup-awal">Meteran Awal (Liter) — Terkunci</label>
+                <input id="k-tutup-awal" type="text" readonly class="input-locked" value="0" />
               </div>
               <div class="form-group">
-                <label for="k-tutup-akhir">Meteran Akhir (m³) *</label>
-                <input id="k-tutup-akhir" type="text" inputmode="decimal" placeholder="Contoh: 1245,35" required />
+                <label for="k-tutup-akhir">Meteran Akhir (Liter) *</label>
+                <input id="k-tutup-akhir" type="number" inputmode="numeric" min="0" step="1" placeholder="Contoh: 380 atau 20360" required />
               </div>
             </div>
 
